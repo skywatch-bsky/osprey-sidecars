@@ -58,7 +58,7 @@ It uses synthetic test data, not production data. The tests create their own tab
    FACTION_ANALYSIS_INTEGRATION_CH_HOST=127.0.0.1 FACTION_ANALYSIS_INTEGRATION_CH_PORT=18123 uv run pytest -m integration
    ```
 
-   Pytest should report 28 passed integration tests. A failure means the local check did not pass.
+   A failing test means the local check did not pass.
    The command exits after the tests.
 
 5. Stop the test server, including after a failed test.
@@ -109,7 +109,7 @@ Dependencies include scikit-learn 1.7 or later and TypeSafe SDK 0.7, below 0.8.
    uv run pytest
    ```
 
-   315 unit tests cover the implementation, alongside 28 integration tests. Integration tests skip unless `FACTION_ANALYSIS_INTEGRATION_CH_HOST` is set.
+   Unit tests run without a server. Integration tests skip unless `FACTION_ANALYSIS_INTEGRATION_CH_HOST` is set.
    Use the local-server procedure above to run those tests.
 
 5. Check lint rules.
