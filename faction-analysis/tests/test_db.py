@@ -133,6 +133,22 @@ def test_every_call_carries_the_query_settings() -> None:
         }
 
 
+def test_fetch_parent_texts_drops_invalid_uris_and_logs_only_the_count(caplog: pytest.LogCaptureFixture) -> None:
+    repository, client = make_db()
+    client.frame = pd.DataFrame({'parent_uri': ['at://did:plc:abc/app.bsky.feed.post/1'], 'parent_text': ['text']})
+    valid = 'at://did:plc:abc/app.bsky.feed.post/1'
+    invalid = 'at:///app.bsky.feed.post/SECRET'
+
+    result = repository.fetch_parent_texts(WINDOW, [valid, invalid])
+
+    assert result == {valid: 'text'}
+    sql = str(client.calls[-1][1])
+    assert valid in sql
+    assert invalid not in sql
+    assert 'dropped 1 invalid parent URI' in caplog.text
+    assert 'SECRET' not in caplog.text
+
+
 def test_repository_settings_allow_the_largest_literal_query() -> None:
     repository, client = make_db()
     repository.fetch_account_hashes(WINDOW)
@@ -141,7 +157,7 @@ def test_repository_settings_allow_the_largest_literal_query() -> None:
     assert isinstance(settings, dict)
     assert settings['max_query_size'] == db_module.MAX_QUERY_SIZE
     assert db_module.MAX_QUERY_SIZE > db_module.HASH_CHUNK * 32
-    assert db_module.MAX_QUERY_SIZE > db_module.URI_CHUNK * 4104
+    assert db_module.MAX_QUERY_SIZE > db_module.URI_CHUNK * (2 * queries.MAX_PARENT_URI_LENGTH + 8)
 
 
 def test_stream_follow_creates_yields_typed_blocks() -> None:

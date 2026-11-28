@@ -11,6 +11,7 @@ Stages: ``probes``, ``extract``, ``leiden`` (one configuration and seed offset),
 """
 
 import argparse
+import hashlib
 import json
 import resource
 import shutil
@@ -152,18 +153,20 @@ def extract_edges(
     graph: GraphConfig,
     *,
     cache_dir: Path | None = None,
+    host: str | None = None,
 ) -> tuple[ExtractionSummary, AffinityGraph]:
     """Pull every day of the window and build the affinity graph from it.
 
     With ``cache_dir`` every answer is kept on this machine, so an interrupted extraction resumes without
-    asking the production host for the same day twice.
+    asking the production host for the same day twice. An answer is reused only for the same ``host`` and
+    the same statement text.
     """
     started = time.monotonic()
     follows: list[np.ndarray] = []
     reposts: list[np.ndarray] = []
     deletes: list[np.ndarray] = []
     for statement in rules.extraction_statements(source, window):
-        data, rows = pull(runner, statement, cache_dir)
+        data, rows = pull(runner, statement, cache_dir, host=host)
         if rows == 0:
             continue
         if statement.name.startswith('follows_'):
@@ -211,9 +214,24 @@ def extract_edges(
     return summary, built
 
 
-def pull(runner: Runner, statement: rules.MeasuredStatement, cache_dir: Path | None) -> tuple[bytes, int]:
-    """The answer of one statement and its row count, from ``cache_dir`` when it was pulled before."""
-    path = cache_dir / f'{statement.name}.bin' if cache_dir is not None else None
+def pull(
+    runner: Runner,
+    statement: rules.MeasuredStatement,
+    cache_dir: Path | None,
+    *,
+    host: str | None = None,
+) -> tuple[bytes, int]:
+    """The answer of one statement and its row count, from ``cache_dir`` when it was pulled before.
+
+    The cache key is the ``host`` and a digest of the statement text. Another window, another source or
+    another host never reads an answer that was not its own.
+    """
+    path = None
+    if cache_dir is not None:
+        if host is None:
+            raise ValueError('a cache directory needs the host that the answers come from')
+        digest = hashlib.sha256(statement.sql.encode()).hexdigest()[:16]
+        path = cache_dir / host / f'{statement.name}-{digest}.bin'
     started = time.monotonic()
     if path is not None and path.is_file():
         data = path.read_bytes()
@@ -223,6 +241,7 @@ def pull(runner: Runner, statement: rules.MeasuredStatement, cache_dir: Path | N
         source = 'host'
     rows = binary_rows(statement, data)
     if path is not None and source == 'host':
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     print(f'{statement.name}: {rows} rows from {source} in {time.monotonic() - started:.1f} s', file=sys.stderr)
     return data, rows
@@ -374,7 +393,7 @@ def child_extract(args: argparse.Namespace) -> int:
     runner = SshRunner(args.host)
     cache_dir = args.work_dir / 'raw'
     cache_dir.mkdir(parents=True, exist_ok=True)
-    summary, built = extract_edges(runner, args.source, window, graph, cache_dir=cache_dir)
+    summary, built = extract_edges(runner, args.source, window, graph, cache_dir=cache_dir, host=args.host)
     np.savez(
         args.work_dir / EDGES_FILE,
         u=built.u.astype(np.int32),
@@ -477,6 +496,8 @@ def command_extract(args: argparse.Namespace) -> int:
         '--repost-alpha',
         str(args.repost_alpha),
     ]
+    if args.no_damping:
+        options.append('--no-damping')
     outcome = run_child(
         child_argv('extract', args.work_dir, *options),
         max_seconds=rules.CHILD_MAX_SECONDS,

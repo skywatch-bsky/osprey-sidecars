@@ -18,6 +18,7 @@ OPERATION_CREATE = 'create'
 OPERATION_DELETE = 'delete'
 
 _SOURCE_COLLECTIONS = (POST_COLLECTION, REPOST_COLLECTION, FOLLOW_COLLECTION, BLOCK_COLLECTION)
+MAX_PARENT_URI_LENGTH = 1024
 
 
 class QueryError(ValueError):
@@ -61,6 +62,14 @@ def _timestamp(value: datetime) -> str:
 
 def quote_literal(value: str) -> str:
     return "'" + value.replace('\\', '\\\\').replace("'", "\\'") + "'"
+
+
+def is_valid_parent_uri(uri: object) -> bool:
+    """Whether a value has the shape and bounded length of a post AT-URI."""
+    if not isinstance(uri, str) or len(uri) > MAX_PARENT_URI_LENGTH or not uri.startswith('at://'):
+        return False
+    parts = uri[5:].split('/')
+    return len(parts) == 3 and all(parts)
 
 
 _IDENTIFIER_PATTERN = re.compile(r'^[a-zA-Z0-9_.]+$')
@@ -553,8 +562,8 @@ def parent_texts_for_uris_sql(source: str, window: Window, parent_uris: Sequence
     if not parent_uris:
         raise QueryError('parent_uris must not be empty')
     for uri in parent_uris:
-        if not isinstance(uri, str) or not uri.startswith('at://') or len(uri) > 4096:
-            raise QueryError(f'not a post URI: {uri!r}')
+        if not is_valid_parent_uri(uri):
+            raise QueryError('not a post URI')
     uris = ', '.join(quote_literal(uri) for uri in parent_uris)
     return f"""SELECT
     AtUri AS parent_uri,

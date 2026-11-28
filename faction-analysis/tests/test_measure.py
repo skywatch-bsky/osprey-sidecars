@@ -477,15 +477,93 @@ def test_window_helpers() -> None:
     assert len(rules.audit_statements(SOURCE, window)) == 60
 
 
+def test_pull_caches_the_same_statement_for_the_same_host(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    statement = rules.MeasuredStatement('follows_sample', 'SELECT 1 LIMIT 1', rules.BINARY, 32, 2)
+    runner = FakeRunner()
+
+    first = measure.pull(runner, statement, tmp_path, host='host-a')
+    second = measure.pull(runner, statement, tmp_path, host='host-a')
+
+    assert first == second == (bytes(0), 0)
+    assert len(runner.statements) == 1
+    assert 'from host' in capsys.readouterr().err
+
+
+def test_pull_needs_the_host_of_a_cached_answer(tmp_path: Path) -> None:
+    statement = rules.MeasuredStatement('follows_sample', 'SELECT 1 LIMIT 1', rules.BINARY, 32, 2)
+    with pytest.raises(ValueError, match='host'):
+        measure.pull(FakeRunner(), statement, tmp_path)
+
+
+def test_pull_does_not_reuse_same_name_for_another_statement_or_host(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first_statement = rules.MeasuredStatement('follows_sample', 'SELECT 1 LIMIT 1', rules.BINARY, 32, 2)
+    second_statement = rules.MeasuredStatement('follows_sample', 'SELECT 2 LIMIT 1', rules.BINARY, 32, 2)
+    first_runner = FakeRunner(follows=follow_rows((1, 2, 3, 4)))
+    second_runner = FakeRunner(follows=follow_rows((5, 6, 7, 8)))
+    expected = second_runner.follows.tobytes()
+
+    measure.pull(first_runner, first_statement, tmp_path, host='host-a')
+    data, _ = measure.pull(second_runner, second_statement, tmp_path, host='host-a')
+
+    assert data == expected
+    assert len(second_runner.statements) == 1
+    assert 'from host' in capsys.readouterr().err
+
+
+def test_pull_separates_identical_sql_by_host(tmp_path: Path) -> None:
+    statement = rules.MeasuredStatement('follows_sample', 'SELECT 1 LIMIT 1', rules.BINARY, 32, 2)
+    first_runner = FakeRunner(follows=follow_rows((1, 2, 3, 4)))
+    second_runner = FakeRunner(follows=follow_rows((5, 6, 7, 8)))
+    expected = second_runner.follows.tobytes()
+
+    measure.pull(first_runner, statement, tmp_path, host='host-a')
+    data, _ = measure.pull(second_runner, statement, tmp_path, host='host-b')
+
+    assert data == expected
+    assert len(second_runner.statements) == 1
+
+
+def test_command_extract_passes_no_damping_only_when_requested(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    argv_seen: list[list[str]] = []
+    monkeypatch.setattr(measure, 'check_resources', lambda _path: None)
+
+    def run_child(argv: list[str], **_kwargs: object) -> measure.ChildOutcome:
+        argv_seen.append(argv)
+        return measure.ChildOutcome(0, 0.0, 0)
+
+    monkeypatch.setattr(measure, 'run_child', run_child)
+    for no_damping in (False, True):
+        args = Namespace(
+            work_dir=tmp_path,
+            host='sys2',
+            source=SOURCE,
+            start=WINDOW.start,
+            end=WINDOW.end,
+            mutual_follow_weight=2.0,
+            repost_alpha=0.5,
+            no_damping=no_damping,
+        )
+        measure.command_extract(args)
+
+    assert ('--no-damping' in argv_seen[0]) is False
+    assert '--no-damping' in argv_seen[1]
+
+
 def test_a_cached_day_is_not_pulled_again(tmp_path: Path) -> None:
     runner = FakeRunner(follows=follow_rows((1, 2, 100, 1000), (2, 1, 101, 1001)))
     first = FakeRunner(follows=runner.follows, reposts=pair_rows((1, 2)))
-    measure.extract_edges(first, SOURCE, WINDOW, GraphConfig(2, 2.0, 0.5, True), cache_dir=tmp_path)
+    config = GraphConfig(2, 2.0, 0.5, True)
+    measure.extract_edges(first, SOURCE, WINDOW, config, cache_dir=tmp_path, host='host-a')
     assert len(first.statements) == 6
-    assert len(list(tmp_path.glob('*.bin'))) == 6
+    assert len(list(tmp_path.rglob('*.bin'))) == 6
     again = FakeRunner()
-    measure.extract_edges(again, SOURCE, WINDOW, GraphConfig(2, 2.0, 0.5, True), cache_dir=tmp_path)
+    measure.extract_edges(again, SOURCE, WINDOW, config, cache_dir=tmp_path, host='host-a')
     assert again.statements == []
+    other_host = FakeRunner()
+    measure.extract_edges(other_host, SOURCE, WINDOW, config, cache_dir=tmp_path, host='host-b')
+    assert len(other_host.statements) == 6
 
 
 def test_leiden_child_writes_its_result_into_the_work_directory(tmp_path: Path) -> None:

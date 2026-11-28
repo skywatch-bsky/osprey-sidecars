@@ -109,7 +109,7 @@ Dependencies include scikit-learn 1.7 or later and TypeSafe SDK 0.7, below 0.8.
    uv run pytest
    ```
 
-   304 unit tests cover the implementation, alongside 28 integration tests. Integration tests skip unless `FACTION_ANALYSIS_INTEGRATION_CH_HOST` is set.
+   315 unit tests cover the implementation, alongside 28 integration tests. Integration tests skip unless `FACTION_ANALYSIS_INTEGRATION_CH_HOST` is set.
    Use the local-server procedure above to run those tests.
 
 5. Check lint rules.
@@ -151,7 +151,7 @@ Normal runs write analysis tables. Training can write labels, datasets, and mode
 | `uv run python -m faction_analysis.export_dataset --dataset-version X --out-dir DIR` | Exports the selected dataset as JSONL shards and prints a manifest. Replace `X` and `DIR` with your dataset version and destination. |
 | `uv run python -m faction_analysis.measure probes` | Runs bounded production probes through the documented SSH path and writes local measurement artifacts. |
 | `uv run python -m faction_analysis.main --measure probes` | Dispatches to the same measurement command. |
-| `uv run python scripts/make_synthetic_edges.py OUT.npz VERTICES BLOCKS WITHIN_SHARE DEGREE SEED` | Writes a synthetic planted-partition edge file with equally sized blocks. Use it for a local scale check of the measurement command's Leiden child. |
+| `uv run python scripts/make_synthetic_edges.py OUT.npz VERTICES BLOCKS WITHIN_SHARE DEGREE SEED` | Writes a synthetic planted-partition edge file with blocks. Their sizes differ by at most one. Use it for a local scale check of the measurement command's Leiden child. |
 
 The training command also accepts `--dry-run` and `--no-label` separately.
 `--no-label` reuses stored labels. Use both flags to avoid new Jev calls and persisted training outputs.

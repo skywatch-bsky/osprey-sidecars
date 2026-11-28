@@ -7,12 +7,12 @@ inside `faction-analysis/`:
 
 What follows is its output, preceded by the date, the version the server reported and the container state.
 
-Sat Nov 28 11:45:02 AM EST 2026
+Sat Nov 28 12:19:49 PM EST 2026
 24.1.8.22
 
 
 NAME                               IMAGE                               COMMAND            SERVICE           CREATED          STATUS                    PORTS
-faction-analysis-clickhouse-test   clickhouse/clickhouse-server:24.1   "/entrypoint.sh"   clickhouse-test   23 minutes ago   Up 23 minutes (healthy)   9000/tcp, 9009/tcp, 127.0.0.1:18123->8123/tcp
+faction-analysis-clickhouse-test   clickhouse/clickhouse-server:24.1   "/entrypoint.sh"   clickhouse-test   58 minutes ago   Up 58 minutes (healthy)   9000/tcp, 9009/tcp, 127.0.0.1:18123->8123/tcp
 
 ============================= test session starts ==============================
 platform linux -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0 -- /home/scarndp/dev/atproto-dev/skywatch/osprey-sidecars/faction-analysis/.venv/bin/python
@@ -21,7 +21,7 @@ rootdir: /home/scarndp/dev/atproto-dev/skywatch/osprey-sidecars/faction-analysis
 configfile: pyproject.toml
 testpaths: tests
 plugins: mock-3.17.0, anyio-4.16.0
-collecting ... collected 332 items / 304 deselected / 28 selected
+collecting ... collected 343 items / 315 deselected / 28 selected
 
 tests/test_integration_clickhouse.py::test_the_ddl_carries_a_ttl_for_every_table_but_runs PASSED [  3%]
 tests/test_integration_clickhouse.py::test_end_to_end_full_then_weekly PASSED [  7%]
@@ -52,6 +52,6 @@ tests/test_integration_clickhouse.py::test_paid_labels_survive_a_failed_run PASS
 tests/test_integration_clickhouse.py::test_duplicate_cache_writes_aggregate_once PASSED [ 96%]
 tests/test_integration_clickhouse.py::test_dataset_keeps_each_example_once PASSED [100%]
 
-===================== 28 passed, 304 deselected in 18.66s ======================
+===================== 28 passed, 315 deselected in 16.94s ======================
 
 pytest exit code: 0

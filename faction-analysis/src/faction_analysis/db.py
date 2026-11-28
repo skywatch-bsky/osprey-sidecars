@@ -1,11 +1,13 @@
 # pattern: Imperative Shell
 """ClickHouse access: source reads, output writes and cleanup of failed runs.
 
-Every statement carries the thread, time and memory settings from config. Large pulls stream one statement
+Every statement carries the thread, time and memory settings from config and the fixed ``MAX_QUERY_SIZE``.
+Large pulls stream one statement
 for the whole window, because the source is not ordered by time: a query for one day reads a whole monthly
 partition, so per-day queries would multiply the load on the production host.
 """
 
+import logging
 from collections.abc import Iterator, Sequence
 from datetime import date
 from typing import Any, Protocol
@@ -26,6 +28,8 @@ from faction_analysis.runstate import (
     run_row_from_columns,
     run_row_to_columns,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class ClickHouseClient(Protocol):
@@ -318,10 +322,14 @@ class FactionAnalysisDb:
     def fetch_parent_texts(self, window: Window, parent_uris: Sequence[str]) -> dict[str, str]:
         """The text of each parent post, for the URIs that exist."""
         table = self._query.source_table
+        valid_uris = [uri for uri in parent_uris if queries.is_valid_parent_uri(uri)]
+        invalid_count = len(parent_uris) - len(valid_uris)
+        if invalid_count:
+            logger.warning('dropped %d invalid parent URI(s)', invalid_count)
         texts: dict[str, str] = {}
-        for start in range(0, len(parent_uris), URI_CHUNK):
+        for start in range(0, len(valid_uris), URI_CHUNK):
             frame = self._client.query_df(
-                queries.parent_texts_for_uris_sql(table, window, parent_uris[start : start + URI_CHUNK]),
+                queries.parent_texts_for_uris_sql(table, window, valid_uris[start : start + URI_CHUNK]),
                 settings=self._settings(),
             )
             for uri, text in zip(frame['parent_uri'], frame['parent_text'], strict=True):
@@ -350,8 +358,9 @@ LABEL_DTYPE = np.dtype([('uri_hash', '<u8'), ('kind', 'i1'), ('event_ms', '<i8')
 BLOCK_DTYPE = np.dtype([('uri_hash', '<u8'), ('event_ms', '<i8'), ('blocker', '<u8'), ('blocked', '<u8')])
 HASH_CHUNK = 100_000
 URI_CHUNK = 50_000
-# 50,000 URIs of 4,096 characters plus quoting need about 205 MB; 100,000 UInt64 hashes
-# plus separators need under 4 MB. 256 MiB covers either largest query with margin.
+# 50,000 URIs of at most queries.MAX_PARENT_URI_LENGTH characters can each render as 2N + 3 bytes
+# because quotes and backslashes are escaped; the extra 5 bytes per URI cover separators. 256 MiB
+# exceeds URI_CHUNK * (2 * N + 8) and HASH_CHUNK * 32 with margin.
 MAX_QUERY_SIZE = 256 * 1024 * 1024
 
 

@@ -124,6 +124,28 @@ def test_every_hash_is_plain_uint64_even_though_source_columns_are_nullable() ->
             assert call == 'cityHash64(a.did)' or 'assumeNotNull(' in call, f'{call} in {sql[:60]}'
 
 
+@pytest.mark.parametrize(
+    'uri',
+    [
+        # A valid shape that is longer than the limit.
+        'at://' + 'a' * queries.MAX_PARENT_URI_LENGTH + '/app.bsky.feed.post/1',
+        'https://did:plc:abc/app.bsky.feed.post/1',
+        'at:///app.bsky.feed.post/1',
+        'at://did:plc:abc/app.bsky.feed.post/1/extra',
+    ],
+)
+def test_parent_uri_validator_rejects_invalid_post_uris(uri: str) -> None:
+    assert not queries.is_valid_parent_uri(uri)
+
+
+def test_parent_uri_validator_accepts_a_valid_post_uri() -> None:
+    assert queries.is_valid_parent_uri('at://did:plc:abc/app.bsky.feed.post/1')
+    # The length limit is inclusive.
+    longest = 'at://' + 'a' * (queries.MAX_PARENT_URI_LENGTH - len('at:///c/k')) + '/c/k'
+    assert len(longest) == queries.MAX_PARENT_URI_LENGTH
+    assert queries.is_valid_parent_uri(longest)
+
+
 def test_interactions_count_ascii_uppercase_letters_directly() -> None:
     sql = queries.interactions_sql(SOURCE, WINDOW)
     assert "toUInt32(countMatches(assumeNotNull(PostText), '[A-Z]')) AS uppercase" in sql
