@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 import math
 from datetime import datetime
 

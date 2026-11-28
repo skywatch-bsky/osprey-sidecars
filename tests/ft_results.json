@@ -1,0 +1,44 @@
+{
+  "account_entropy": {
+    "classification": "BLOCKED-RUNTIME",
+    "checked_on": "2026-11-28",
+    "stage": "import-smoke",
+    "reason": "On CPython 3.14t the interpreter re-enabled the GIL to load 'grpc._cython.cygrpc' (a dependency of opentelemetry-exporter-otlp, which has not declared free-threading support); the guarded-suite stage was therefore never reached. Standard-3.14 restore verified."
+  },
+  "signup_anomaly": {
+    "classification": "BLOCKED-RUNTIME",
+    "checked_on": "2026-11-28",
+    "stage": "import-smoke",
+    "reason": "On CPython 3.14t the interpreter re-enabled the GIL to load 'grpc._cython.cygrpc' (a dependency of opentelemetry-exporter-otlp, which has not declared free-threading support); the guarded-suite stage was therefore never reached. Standard-3.14 restore verified."
+  },
+  "url_overdispersion": {
+    "classification": "BLOCKED-RUNTIME",
+    "checked_on": "2026-11-28",
+    "stage": "import-smoke",
+    "reason": "On CPython 3.14t the interpreter re-enabled the GIL to load 'grpc._cython.cygrpc' (a dependency of opentelemetry-exporter-otlp, which has not declared free-threading support); the guarded-suite stage was therefore never reached. Standard-3.14 restore verified."
+  },
+  "quote_overdispersion": {
+    "classification": "BLOCKED-RUNTIME",
+    "checked_on": "2026-11-28",
+    "stage": "import-smoke",
+    "reason": "On CPython 3.14t the interpreter re-enabled the GIL to load 'grpc._cython.cygrpc' (a dependency of opentelemetry-exporter-otlp, which has not declared free-threading support); the guarded-suite stage was therefore never reached. Standard-3.14 restore verified."
+  },
+  "exact_dup_classifier": {
+    "classification": "BLOCKED-RUNTIME",
+    "checked_on": "2026-11-28",
+    "stage": "import-smoke",
+    "reason": "On CPython 3.14t the interpreter re-enabled the GIL to load 'grpc._cython.cygrpc' (a dependency of opentelemetry-exporter-otlp, which has not declared free-threading support); the guarded-suite stage was therefore never reached. Standard-3.14 restore verified."
+  },
+  "url_cosharing": {
+    "classification": "BLOCKED-DEPENDENCY",
+    "checked_on": "2026-11-28",
+    "stage": "sync",
+    "reason": "igraph 1.0.0 and leidenalg 0.12.0 ship only stable-ABI (abi3/limited-API) wheels, which free-threaded builds cannot load; uv fell back to a leidenalg source build on CPython 3.14t that failed with '#error \"The limited API is not currently supported in the free-threaded build\"'. Standard-3.14 restore verified."
+  },
+  "quote_cosharing": {
+    "classification": "BLOCKED-DEPENDENCY",
+    "checked_on": "2026-11-28",
+    "stage": "sync",
+    "reason": "igraph 1.0.0 and leidenalg 0.12.0 ship only stable-ABI (abi3/limited-API) wheels, which free-threaded builds cannot load; uv fell back to a leidenalg source build on CPython 3.14t that failed with '#error \"The limited API is not currently supported in the free-threaded build\"'. Standard-3.14 restore verified."
+  }
+}

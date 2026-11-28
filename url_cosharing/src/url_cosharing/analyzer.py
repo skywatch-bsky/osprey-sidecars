@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
@@ -292,9 +290,7 @@ def cluster_core(
         members = frozenset(core.vs[idx]['name'] for idx in vertex_indices)
         subgraph = core.induced_subgraph(vertex_indices)
         total_edges = subgraph.ecount()
-        mean_edge_similarity = (
-            float(np.mean(subgraph.es['similarity'])) if total_edges > 0 else 0.0
-        )
+        mean_edge_similarity = float(np.mean(subgraph.es['similarity'])) if total_edges > 0 else 0.0
         subgraph_density = float(subgraph.density(loops=False))
 
         member_rows = [account_to_row[did] for did in sorted(members)]

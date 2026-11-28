@@ -1,22 +1,21 @@
 # pattern: Imperative Shell
 """OpenTelemetry setup and low-cardinality helpers for signup-anomaly."""
 
-from __future__ import annotations
-
 import logging
 import threading
 import time
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Iterator
+from typing import Any
 
 from opentelemetry import metrics, trace
 from opentelemetry.metrics import Counter, Histogram, Meter
 from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.metrics.export import MetricExporter, PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 from opentelemetry.trace import Span, Tracer
 
 from signup_anomaly.config import TelemetryConfig
@@ -141,26 +140,40 @@ def noop_telemetry() -> TelemetryHandles:
     return _make_instruments(trace.get_tracer('signup_anomaly'), metrics.get_meter('signup_anomaly'))
 
 
-def setup_telemetry(config: TelemetryConfig) -> TelemetryHandles:
+def setup_telemetry(
+    config: TelemetryConfig,
+    *,
+    span_exporter_factory: Callable[[], SpanExporter] | None = None,
+    metric_exporter_factory: Callable[[], MetricExporter] | None = None,
+) -> TelemetryHandles:
     if not config.enabled or (not config.traces_enabled and not config.metrics_enabled):
         return noop_telemetry()
 
     try:
-        return _setup_telemetry(config)
+        return _setup_telemetry(config, span_exporter_factory, metric_exporter_factory)
     except Exception as exc:  # pragma: no cover - defensive setup guard
         logger.warning('telemetry setup failed; falling back to no-op', extra={'error_type': type(exc).__name__})
         return noop_telemetry()
 
 
-def _setup_telemetry(config: TelemetryConfig) -> TelemetryHandles:
+def _setup_telemetry(
+    config: TelemetryConfig,
+    span_exporter_factory: Callable[[], SpanExporter] | None = None,
+    metric_exporter_factory: Callable[[], MetricExporter] | None = None,
+) -> TelemetryHandles:
     resource = _resource(config)
     shutdown_callbacks: list[Any] = []
 
     if config.traces_enabled:
-        if OTLPSpanExporter is None:
-            raise RuntimeError('opentelemetry OTLP span exporter is unavailable')
+        if span_exporter_factory is not None:
+            span_exporter = span_exporter_factory()
+        else:
+            if OTLPSpanExporter is None:
+                raise RuntimeError('opentelemetry OTLP span exporter is unavailable')
+            span_exporter = (
+                OTLPSpanExporter(endpoint=config.otlp_endpoint) if config.otlp_endpoint else OTLPSpanExporter()
+            )
         tracer_provider = TracerProvider(resource=resource)
-        span_exporter = OTLPSpanExporter(endpoint=config.otlp_endpoint) if config.otlp_endpoint else OTLPSpanExporter()
         tracer_provider.add_span_processor(BatchSpanProcessor(span_exporter))
         trace.set_tracer_provider(tracer_provider)
         shutdown_callbacks.append(tracer_provider.shutdown)
@@ -169,11 +182,14 @@ def _setup_telemetry(config: TelemetryConfig) -> TelemetryHandles:
         tracer = trace.get_tracer('signup_anomaly')
 
     if config.metrics_enabled:
-        if OTLPMetricExporter is None:
-            raise RuntimeError('opentelemetry OTLP metric exporter is unavailable')
-        metric_exporter = (
-            OTLPMetricExporter(endpoint=config.otlp_endpoint) if config.otlp_endpoint else OTLPMetricExporter()
-        )
+        if metric_exporter_factory is not None:
+            metric_exporter = metric_exporter_factory()
+        else:
+            if OTLPMetricExporter is None:
+                raise RuntimeError('opentelemetry OTLP metric exporter is unavailable')
+            metric_exporter = (
+                OTLPMetricExporter(endpoint=config.otlp_endpoint) if config.otlp_endpoint else OTLPMetricExporter()
+            )
         metric_reader = PeriodicExportingMetricReader(metric_exporter)
         meter_provider = MeterProvider(resource=resource, metric_readers=[metric_reader])
         metrics.set_meter_provider(meter_provider)
@@ -209,7 +225,7 @@ def set_run_attributes(span: Span, attrs: dict[str, Any]) -> None:
 
 
 @contextmanager
-def stage_span(handles: TelemetryHandles, name: str, **attrs: Any) -> Iterator[Span]:
+def stage_span(handles: TelemetryHandles, name: str, **attrs: Any) -> Generator[Span]:
     start = time.monotonic()
     span_attrs = low_cardinality_attributes(attrs, include_run_date=True)
     metric_attrs = low_cardinality_attributes({'stage': name.rsplit('.', 1)[-1], **attrs}, include_run_date=False)

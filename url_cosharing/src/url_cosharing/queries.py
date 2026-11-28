@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 from datetime import date, timedelta
 
 from url_cosharing.config import AnalysisConfig, Exclusions
@@ -62,7 +60,7 @@ def _expanded_shares_cte(config: AnalysisConfig, as_of: date, indent: str) -> st
     lines = [
         'expanded AS (',
         f'{indent}    SELECT',
-        f"{indent}        UserId AS did,",
+        f'{indent}        UserId AS did,',
         f'{indent}        arrayJoin(FacetLinkList) AS url',
         f'{indent}    FROM {config.source_table}',
         f"{indent}    WHERE Collection = 'app.bsky.feed.post'",
@@ -78,10 +76,7 @@ def _expanded_shares_cte(config: AnalysisConfig, as_of: date, indent: str) -> st
 def fetch_url_shares_query(config: AnalysisConfig, as_of: date, exclusions: Exclusions = Exclusions.empty()) -> str:
     expanded_cte = _expanded_shares_cte(config, as_of, indent='        ')
     keep_predicates = _exclusion_keep_predicates(exclusions)
-    if keep_predicates:
-        where_clause = '            WHERE ' + '\n                AND '.join(keep_predicates)
-    else:
-        where_clause = ''
+    where_clause = '            WHERE ' + '\n                AND '.join(keep_predicates) if keep_predicates else ''
     return f"""
         WITH {expanded_cte},
         url_shares AS (
@@ -139,9 +134,7 @@ def fetch_url_shares_query(config: AnalysisConfig, as_of: date, exclusions: Excl
     """
 
 
-def fetch_excluded_shares_count_query(
-    config: AnalysisConfig, as_of: date, exclusions: Exclusions
-) -> str:
+def fetch_excluded_shares_count_query(config: AnalysisConfig, as_of: date, exclusions: Exclusions) -> str:
     """Count share rows suppressed by the applied exclusions in this window.
 
     Runs only when exclusions are non-empty; one extra windowed aggregate per

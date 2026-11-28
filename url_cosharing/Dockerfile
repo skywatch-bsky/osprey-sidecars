@@ -1,17 +1,16 @@
 # syntax=docker/dockerfile:1
-FROM python:3.11-slim
+FROM python:3.14-slim
 
 WORKDIR /app
 
-RUN pip install --upgrade pip uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-COPY pyproject.toml /app/pyproject.toml
-COPY uv.lock /app/uv.lock
+COPY pyproject.toml uv.lock /app/
 
 RUN mkdir -p /app/src/url_cosharing && \
     touch /app/src/url_cosharing/__init__.py && \
-    uv sync --locked --python=$(which python3.11) && \
-    pip cache purge && uv cache clean
+    uv sync --locked --no-dev --python=$(which python3.14) && \
+    uv cache clean
 
 COPY src/ /app/src/
 

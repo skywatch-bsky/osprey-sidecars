@@ -96,7 +96,7 @@ class TestAggregatedRow:
             population_density_variance=0.03,
         )
         with pytest.raises(AttributeError):
-            row.total_shares = 100
+            row.total_shares = 100  # ty: ignore[invalid-assignment]
 
     def test_empty_samples(self) -> None:
         now = datetime(2026, 3, 20, 12, 0, 0)
@@ -290,7 +290,7 @@ class TestScoredResult:
             rolling_density_variance=0.05,
         )
         with pytest.raises(AttributeError):
-            result.total_shares = 100
+            result.total_shares = 100  # ty: ignore[invalid-assignment]
 
     def test_create_with_empty_samples(self) -> None:
         now = datetime(2026, 3, 20, 12, 0, 0)

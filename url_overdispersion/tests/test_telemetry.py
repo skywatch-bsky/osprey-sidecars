@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from url_overdispersion.config import TelemetryConfig
 from url_overdispersion.telemetry import low_cardinality_attributes, record_failure, setup_telemetry
 
@@ -61,7 +59,10 @@ def test_low_cardinality_attributes_drops_unexpected_string_values() -> None:
 def test_setup_telemetry_enabled_falls_back_to_noop_on_setup_failure(monkeypatch) -> None:
     import url_overdispersion.telemetry as telemetry_module
 
-    def fail_setup(_config):
+    entered: list[object] = []
+
+    def fail_setup(*args, **kwargs):
+        entered.append(args)
         raise RuntimeError('private setup failure')
 
     monkeypatch.setattr(telemetry_module, '_setup_telemetry', fail_setup)
@@ -76,6 +77,7 @@ def test_setup_telemetry_enabled_falls_back_to_noop_on_setup_failure(monkeypatch
             metrics_enabled=True,
         )
     )
+    assert entered, 'fallback came from an unexpected failure, not the failure stub'
     handles.runs_total.add(1, {})
     handles.shutdown()
 
@@ -94,3 +96,90 @@ def test_shutdown_runs_remaining_callbacks_when_one_fails() -> None:
     object.__setattr__(handles, 'shutdown_callbacks', (fail_callback, success_callback))
     handles.shutdown()
     assert calls == ['fail', 'success']
+
+
+def test_enabled_telemetry_records_and_exports(monkeypatch) -> None:
+    """Drive the real enabled setup_telemetry path end to end.
+
+    Both production worker threads (BatchSpanProcessor, PeriodicExportingMetricReader)
+    are constructed and exercised; only the network exporters are swapped for
+    in-memory test doubles. Uses bounded event waits, never sleeps.
+    """
+    import threading
+    import time
+
+    from opentelemetry import metrics, trace
+    from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    import url_overdispersion.telemetry as telemetry_module
+
+    # Keep global provider registration isolated per test run; the real SDK
+    # providers, processors and reader are still constructed and shut down.
+    monkeypatch.setattr(trace, 'set_tracer_provider', lambda _provider: None)
+    monkeypatch.setattr(metrics, 'set_meter_provider', lambda _provider: None)
+
+    class CollectingMetricExporter(MetricExporter):
+        def __init__(self) -> None:
+            super().__init__()
+            self.batches: list[object] = []
+
+        def export(self, metrics_data, timeout_millis: float = 10_000, **_kwargs):
+            self.batches.append(metrics_data)
+            return MetricExportResult.SUCCESS
+
+        def shutdown(self, timeout_millis: float = 30_000, **_kwargs) -> None:
+            return None
+
+        def force_flush(self, timeout_millis: float = 30_000, **_kwargs) -> bool:
+            return True
+
+    span_exporter = InMemorySpanExporter()
+    metric_exporter = CollectingMetricExporter()
+    baseline = {thread.name for thread in threading.enumerate()}
+    handles = telemetry_module.setup_telemetry(
+        TelemetryConfig(
+            enabled=True,
+            service_name='url-overdispersion',
+            service_version='0.1.0',
+            environment='test',
+            otlp_endpoint=None,
+            traces_enabled=True,
+            metrics_enabled=True,
+        ),
+        span_exporter_factory=lambda: span_exporter,
+        metric_exporter_factory=lambda: metric_exporter,
+    )
+
+    assert handles.shutdown_callbacks, 'expected real providers, not no-op handles'
+
+    baseline_names = set(baseline)
+    shut_down = False
+    try:
+        with handles.tracer.start_as_current_span('enabled-telemetry-smoke'):
+            pass
+        handles.runs_total.add(1, {})
+        worker_threads = [
+            thread
+            for thread in threading.enumerate()
+            if thread.name not in baseline_names
+            and ('BatchSpan' in thread.name or 'PeriodicExportingMetricReader' in thread.name)
+        ]
+        worker_names = [thread.name for thread in worker_threads]
+        assert any('BatchSpan' in name for name in worker_names), worker_names
+        assert any('PeriodicExportingMetricReader' in name for name in worker_names), worker_names
+
+        handles.shutdown()  # flushes and joins both worker threads
+        shut_down = True
+
+        assert span_exporter.get_finished_spans(), 'no span reached the in-memory sink'
+        assert metric_exporter.batches, 'no metric reached the collecting sink'
+
+        deadline = time.monotonic() + 5.0
+        stopped = threading.Event()
+        while any(thread.is_alive() for thread in worker_threads) and time.monotonic() < deadline:
+            stopped.wait(0.05)
+        assert not any(thread.is_alive() for thread in worker_threads), 'worker threads outlived shutdown'
+    finally:
+        if not shut_down:
+            handles.shutdown()  # failure-path cleanup: stop worker threads before surfacing the failure

@@ -1,9 +1,8 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Sequence
+from typing import Protocol
 
 import clickhouse_connect
 
@@ -38,6 +37,16 @@ class ScoredResult:
     interval_flag: int
     cv_flag: int
     sample_rkeys: list[str]
+
+
+class AccountEntropyDbLike(Protocol):
+    """DB surface consumed by main.run_cycle; unit tests substitute in-memory fakes."""
+
+    def fetch_account_rows(self, query: str) -> list[AccountActivityRow]: ...
+
+    def insert_results(self, table: str, results: Sequence[ScoredResult]) -> None: ...
+
+    def close(self) -> None: ...
 
 
 class AccountEntropyDb:

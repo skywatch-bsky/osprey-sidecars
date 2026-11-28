@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 from account_entropy.config import AnalysisConfig
 
 

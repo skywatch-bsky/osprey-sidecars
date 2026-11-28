@@ -1,6 +1,6 @@
 # Quote Post Overdispersion Sidecar
 
-Last verified: 2026-07-06
+Last verified: 2026-11-28
 
 ## Purpose
 
@@ -65,6 +65,7 @@ These columns enable recomputing dispersion factors and FDR adjustments without 
 ## Commands
 
 - `cd quote_overdispersion && uv run pytest` — Run tests
+- `cd quote_overdispersion && uv run ty check` — Type check
 - `docker compose up quote-overdispersion` — Start sidecar
 
 

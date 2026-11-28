@@ -1,9 +1,8 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Sequence
+from typing import Protocol
 
 import clickhouse_connect
 
@@ -47,6 +46,34 @@ class RunMetadata:
     excluded_dids_count: int = 0
     exclusions_hash: str = ''
     excluded_shares_suppressed: int = 0
+
+
+class CosharingDbLike(Protocol):
+    """DB surface consumed by main.run_cycle; unit tests substitute in-memory fakes."""
+
+    def fetch_url_shares(self, query: str) -> list[UrlShareRow]: ...
+
+    def fetch_raw_account_count(self, query: str) -> int: ...
+
+    def fetch_excluded_shares_count(self, query: str) -> int: ...
+
+    def fetch_historical_membership(self, query: str) -> list[MembershipRow]: ...
+
+    def fetch_member_timestamps(self, query: str) -> list[MemberTimestamp]: ...
+
+    def delete_run_date(self, table: str, run_date: date) -> None: ...
+
+    def insert_clusters(
+        self,
+        table: str,
+        clusters: Sequence[tuple[date, TimestampedCluster, EvolutionEvent]],
+    ) -> None: ...
+
+    def insert_membership(self, table: str, membership: Sequence[tuple[date, str, str]]) -> None: ...
+
+    def insert_run(self, table: str, run: RunMetadata) -> None: ...
+
+    def close(self) -> None: ...
 
 
 class CosharingDb:
@@ -206,25 +233,27 @@ class CosharingDb:
             'exclusions_hash',
             'excluded_shares_suppressed',
         ]
-        data = [[
-            run.run_date,
-            run.window_days,
-            run.accounts_raw,
-            run.accounts_eligible,
-            run.urls_eligible,
-            run.graph_edges,
-            run.edge_quantile,
-            run.centrality_quantile,
-            run.min_component_density,
-            run.knee_found,
-            run.guardrail_triggered,
-            run.flagged_accounts,
-            run.cluster_count,
-            run.excluded_domains_count,
-            run.excluded_dids_count,
-            run.exclusions_hash,
-            run.excluded_shares_suppressed,
-        ]]
+        data = [
+            [
+                run.run_date,
+                run.window_days,
+                run.accounts_raw,
+                run.accounts_eligible,
+                run.urls_eligible,
+                run.graph_edges,
+                run.edge_quantile,
+                run.centrality_quantile,
+                run.min_component_density,
+                run.knee_found,
+                run.guardrail_triggered,
+                run.flagged_accounts,
+                run.cluster_count,
+                run.excluded_domains_count,
+                run.excluded_dids_count,
+                run.exclusions_hash,
+                run.excluded_shares_suppressed,
+            ]
+        ]
         self._client.insert(table=table, data=data, column_names=column_names)
 
     def close(self) -> None:

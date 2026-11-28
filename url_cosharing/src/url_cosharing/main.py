@@ -1,6 +1,4 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
 import logging
 import re
 import signal
@@ -13,7 +11,7 @@ from url_cosharing.analyzer import (
     compute_temporal_metrics,
 )
 from url_cosharing.config import AppConfig, Exclusions, load_exclusions, load_exclusions_with_fallback
-from url_cosharing.db import CosharingDb, MembershipRow, RunMetadata
+from url_cosharing.db import CosharingDb, CosharingDbLike, MembershipRow, RunMetadata
 from url_cosharing.dismantling import dismantle
 from url_cosharing.queries import (
     fetch_excluded_shares_count_query,
@@ -78,7 +76,7 @@ def _handle_signal(signum: int, _frame: object) -> None:
 
 
 def run_cycle(
-    db: CosharingDb,
+    db: CosharingDbLike,
     config: AppConfig,
     run_date: date | None = None,
     telemetry: TelemetryHandles | None = None,
@@ -213,7 +211,7 @@ def run_cycle(
             logger.info('persisting results')
             cluster_rows = [
                 (run_date, ts_cluster, event)
-                for ts_cluster, event in zip(timestamped_clusters, events)
+                for ts_cluster, event in zip(timestamped_clusters, events, strict=False)
                 if event.evolution_type != 'death'
             ]
             with stage_span(telemetry, 'url_cosharing.persist_clusters'):
@@ -221,7 +219,7 @@ def run_cycle(
             logger.info(f'wrote {len(cluster_rows)} cluster results to {analysis.clusters_table}')
 
             membership_rows = []
-            for ts_cluster, event in zip(timestamped_clusters, events):
+            for ts_cluster, event in zip(timestamped_clusters, events, strict=False):
                 if event.evolution_type != 'death':
                     for did in ts_cluster.members:
                         membership_rows.append((run_date, event.cluster_id, did))

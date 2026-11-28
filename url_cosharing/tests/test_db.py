@@ -28,7 +28,7 @@ class TestMembershipRow:
             did='did:plc:user1',
         )
         with pytest.raises(AttributeError):
-            row.did = 'did:plc:user2'
+            row.did = 'did:plc:user2'  # ty: ignore[invalid-assignment]
 
 
 class TestMemberTimestamp:
@@ -48,7 +48,7 @@ class TestMemberTimestamp:
             ts=ts,
         )
         with pytest.raises(AttributeError):
-            row.did = 'did:plc:user2'
+            row.did = 'did:plc:user2'  # ty: ignore[invalid-assignment]
 
 
 class TestCosharingDb:
@@ -292,7 +292,7 @@ class TestUrlShareRow:
             share_count=5,
         )
         with pytest.raises(AttributeError):
-            row.share_count = 10
+            row.share_count = 10  # ty: ignore[invalid-assignment]
 
 
 class TestFetchUrlShares:
@@ -428,7 +428,7 @@ class TestRunMetadata:
             cluster_count=3,
         )
         with pytest.raises(AttributeError):
-            run.cluster_count = 5
+            run.cluster_count = 5  # ty: ignore[invalid-assignment]
 
 
 class TestInsertRun:

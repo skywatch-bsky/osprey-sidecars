@@ -409,19 +409,19 @@ def make_calibrate_telemetry() -> tuple[TelemetryHandles, InMemorySpanExporter]:
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     handles = TelemetryHandles(
         tracer=provider.get_tracer('url_cosharing.tests.calibrate'),
-        meter=object(),  # type: ignore[arg-type]
-        runs_total=RecordingCounter(),  # type: ignore[arg-type]
-        runs_failed_total=RecordingCounter(),  # type: ignore[arg-type]
-        knee_not_found_total=RecordingCounter(),  # type: ignore[arg-type]
-        guardrail_triggered_total=RecordingCounter(),  # type: ignore[arg-type]
-        run_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type]
-        stage_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type]
-        accounts_raw=RecordingHistogram(),  # type: ignore[arg-type]
-        accounts_eligible=RecordingHistogram(),  # type: ignore[arg-type]
-        urls_eligible=RecordingHistogram(),  # type: ignore[arg-type]
-        graph_edges=RecordingHistogram(),  # type: ignore[arg-type]
-        flagged_accounts=RecordingHistogram(),  # type: ignore[arg-type]
-        cluster_count=RecordingHistogram(),  # type: ignore[arg-type]
+        meter=object(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        runs_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        runs_failed_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        knee_not_found_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        guardrail_triggered_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        run_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        stage_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        accounts_raw=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        accounts_eligible=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        urls_eligible=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        graph_edges=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        flagged_accounts=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        cluster_count=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
         shutdown_callbacks=(provider.shutdown,),
     )
     return handles, exporter

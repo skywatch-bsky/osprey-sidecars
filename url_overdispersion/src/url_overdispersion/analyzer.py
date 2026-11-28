@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 from dataclasses import replace
 from datetime import datetime
 
@@ -169,7 +167,7 @@ def score_rows(
     density_q = bh_adjust([r.density_p_value for r in provisional])
 
     results = []
-    for result, vq, dq in zip(provisional, volume_q, density_q):
+    for result, vq, dq in zip(provisional, volume_q, density_q, strict=False):
         is_anomaly = 1 if (vq < config.volume_p_threshold or dq < config.density_p_threshold) else 0
         results.append(replace(result, volume_q_value=vq, density_q_value=dq, is_anomaly=is_anomaly))
     return results

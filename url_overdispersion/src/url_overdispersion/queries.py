@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 from url_overdispersion.config import AnalysisConfig
 
 

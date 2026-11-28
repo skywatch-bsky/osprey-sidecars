@@ -51,7 +51,7 @@ class TestRunBackfill:
             lambda db, config, run_date, telemetry=None, exclusions=None: calls.append(run_date),
         )
 
-        run_backfill(db=object(), config=object(), start=date(2026, 6, 25), end=date(2026, 6, 28))
+        run_backfill(db=object(), config=object(), start=date(2026, 6, 25), end=date(2026, 6, 28))  # ty: ignore[invalid-argument-type] (sentinels: run_cycle is monkeypatched)
 
         assert calls == [
             date(2026, 6, 25),
@@ -65,7 +65,7 @@ class TestRunBackfill:
         evolution tracking compares like-for-like history."""
         from url_cosharing.config import Exclusions
 
-        seen: list[Exclusions] = []
+        seen: list[Exclusions | None] = []
         exclusions = Exclusions.from_mapping({'excluded_domains': ['static.klipy.com'], 'excluded_dids': []})
         monkeypatch.setattr(
             'url_cosharing.backfill.run_cycle',
@@ -73,8 +73,8 @@ class TestRunBackfill:
         )
 
         run_backfill(
-            db=object(),
-            config=object(),
+            db=object(),  # ty: ignore[invalid-argument-type] (sentinel: run_cycle is monkeypatched)
+            config=object(),  # ty: ignore[invalid-argument-type]
             start=date(2026, 6, 25),
             end=date(2026, 6, 26),
             exclusions=exclusions,
@@ -86,12 +86,12 @@ class TestRunBackfill:
     def test_run_backfill_defaults_to_empty_exclusions(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from url_cosharing.config import Exclusions
 
-        seen: list[Exclusions] = []
+        seen: list[Exclusions | None] = []
         monkeypatch.setattr(
             'url_cosharing.backfill.run_cycle',
             lambda db, config, run_date, telemetry=None, exclusions=None: seen.append(exclusions),
         )
 
-        run_backfill(db=object(), config=object(), start=date(2026, 6, 25), end=date(2026, 6, 25))
+        run_backfill(db=object(), config=object(), start=date(2026, 6, 25), end=date(2026, 6, 25))  # ty: ignore[invalid-argument-type] (sentinels: run_cycle is monkeypatched)
 
         assert seen == [Exclusions.empty()]

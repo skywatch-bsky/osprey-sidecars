@@ -1,6 +1,4 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
 import logging
 import re
 import signal
@@ -14,7 +12,7 @@ from quote_cosharing.analyzer import (
     compute_temporal_metrics,
 )
 from quote_cosharing.config import AppConfig
-from quote_cosharing.db import QuoteCosharingDb, MembershipRow
+from quote_cosharing.db import MembershipRow, QuoteCosharingDb, QuoteCosharingDbLike
 from quote_cosharing.queries import (
     fetch_historical_membership_query,
     fetch_member_timestamps_query,
@@ -75,7 +73,7 @@ def _handle_signal(signum: int, _frame: object) -> None:
     _shutdown = True
 
 
-def run_cycle(db: QuoteCosharingDb, config: AppConfig, telemetry: TelemetryHandles | None = None) -> None:
+def run_cycle(db: QuoteCosharingDbLike, config: AppConfig, telemetry: TelemetryHandles | None = None) -> None:
     run_date = date.today()
     telemetry = telemetry or noop_telemetry()
     run_start = time.monotonic()
@@ -176,7 +174,7 @@ def run_cycle(db: QuoteCosharingDb, config: AppConfig, telemetry: TelemetryHandl
             logger.info('persisting results')
             cluster_rows = [
                 (run_date, ts_cluster, event)
-                for ts_cluster, event in zip(timestamped_clusters, events)
+                for ts_cluster, event in zip(timestamped_clusters, events, strict=False)
                 if event.evolution_type != 'death'
             ]
             with stage_span(telemetry, 'quote_cosharing.persist_clusters', run_date=run_date.isoformat()):
@@ -184,7 +182,7 @@ def run_cycle(db: QuoteCosharingDb, config: AppConfig, telemetry: TelemetryHandl
             logger.info(f'wrote {len(cluster_rows)} cluster results to {config.analysis.clusters_table}')
 
             membership_rows = []
-            for ts_cluster, event in zip(timestamped_clusters, events):
+            for ts_cluster, event in zip(timestamped_clusters, events, strict=False):
                 if event.evolution_type != 'death':
                     for did in ts_cluster.members:
                         membership_rows.append((run_date, event.cluster_id, did))

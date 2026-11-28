@@ -1,7 +1,5 @@
-from __future__ import annotations
-
+from collections.abc import Sequence
 from datetime import date, datetime
-from typing import Sequence
 
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
@@ -100,19 +98,19 @@ def telemetry_handles() -> tuple[TelemetryHandles, InMemorySpanExporter]:
     meter = object()
     handles = TelemetryHandles(
         tracer=tracer,
-        meter=meter,  # type: ignore[arg-type]
-        runs_total=RecordingCounter(),  # type: ignore[arg-type]
-        runs_failed_total=RecordingCounter(),  # type: ignore[arg-type]
-        knee_not_found_total=RecordingCounter(),  # type: ignore[arg-type]
-        guardrail_triggered_total=RecordingCounter(),  # type: ignore[arg-type]
-        run_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type]
-        stage_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type]
-        accounts_raw=RecordingHistogram(),  # type: ignore[arg-type]
-        accounts_eligible=RecordingHistogram(),  # type: ignore[arg-type]
-        urls_eligible=RecordingHistogram(),  # type: ignore[arg-type]
-        graph_edges=RecordingHistogram(),  # type: ignore[arg-type]
-        flagged_accounts=RecordingHistogram(),  # type: ignore[arg-type]
-        cluster_count=RecordingHistogram(),  # type: ignore[arg-type]
+        meter=meter,  # type: ignore[arg-type, ty:invalid-argument-type]
+        runs_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        runs_failed_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        knee_not_found_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        guardrail_triggered_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        run_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        stage_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        accounts_raw=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        accounts_eligible=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        urls_eligible=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        graph_edges=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        flagged_accounts=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        cluster_count=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
         shutdown_callbacks=(provider.shutdown,),
     )
     return handles, exporter
@@ -317,6 +315,7 @@ class TestRunCycle:
         }
         assert expected <= span_names
         root = next(span for span in exporter.get_finished_spans() if span.name == 'url_cosharing.run_cycle')
+        assert root.attributes is not None
         assert root.attributes['run_date'] == '2026-07-07'
         assert root.attributes['window_days'] == 7
         assert root.attributes['accounts_raw'] == 3
@@ -326,10 +325,10 @@ class TestRunCycle:
         assert 'did:plc:a1' not in str(root.attributes)
         assert 'https://example.com/u1' not in str(root.attributes)
 
-        assert handles.runs_total.calls[0][0] == 1  # type: ignore[attr-defined]
-        assert handles.run_duration_seconds.calls  # type: ignore[attr-defined]
-        assert handles.stage_duration_seconds.calls  # type: ignore[attr-defined]
-        assert handles.accounts_raw.calls[0][0] == 3  # type: ignore[attr-defined]
+        assert handles.runs_total.calls[0][0] == 1  # type: ignore[attr-defined, ty:missing-attribute]
+        assert handles.run_duration_seconds.calls  # type: ignore[attr-defined, ty:missing-attribute]
+        assert handles.stage_duration_seconds.calls  # type: ignore[attr-defined, ty:missing-attribute]
+        assert handles.accounts_raw.calls[0][0] == 3  # type: ignore[attr-defined, ty:missing-attribute]
 
     def test_records_failure_metric_and_reraises(
         self,
@@ -344,9 +343,10 @@ class TestRunCycle:
         with pytest.raises(RuntimeError):
             run_cycle(FailingDb(), app_config, run_date=date(2026, 7, 7), telemetry=handles)
 
-        assert handles.runs_failed_total.calls == [(1, {'stage': 'run_cycle', 'error.type': 'RuntimeError'})]  # type: ignore[attr-defined]
+        assert handles.runs_failed_total.calls == [(1, {'stage': 'run_cycle', 'error.type': 'RuntimeError'})]  # type: ignore[attr-defined, ty:missing-attribute]
         spans = exporter.get_finished_spans()
         root = next(span for span in spans if span.name == 'url_cosharing.run_cycle')
+        assert root.attributes is not None
         assert root.attributes['error.type'] == 'RuntimeError'
         for span in spans:
             exported = f'{span.attributes} {span.events} {span.status.description}'
@@ -474,7 +474,7 @@ class TestRunCycle:
         assert len(fake_db.captured_runs) == 1
         _, run = fake_db.captured_runs[0]
         assert run.knee_found is False
-        assert run.edge_quantile == 0.0, "DDL documents edge_quantile=0 when no knee selected"
+        assert run.edge_quantile == 0.0, 'DDL documents edge_quantile=0 when no knee selected'
         assert run.cluster_count == 0
 
     def test_idempotency_deletes_all_three_tables(self, app_config: AppConfig) -> None:
@@ -527,10 +527,7 @@ class TestRunCycle:
         # Coordinated group (surviving): 4 accounts share same 4 URLs
         # min_cluster_size=3, so this will form a cluster
         coordinated = ['did:plc:c1', 'did:plc:c2', 'did:plc:c3', 'did:plc:c4']
-        urls = [
-            'https://example.com/1', 'https://example.com/2',
-            'https://example.com/3', 'https://example.com/4'
-        ]
+        urls = ['https://example.com/1', 'https://example.com/2', 'https://example.com/3', 'https://example.com/4']
         for account in coordinated:
             for url in urls:
                 fake_db.url_shares.append(UrlShareRow(did=account, url=url, share_count=1))
@@ -550,7 +547,7 @@ class TestRunCycle:
         run_cycle(fake_db, app_config)
 
         # Assert positively: surviving cluster IS present
-        assert len(fake_db.captured_clusters) >= 1, "Should have at least one surviving cluster"
+        assert len(fake_db.captured_clusters) >= 1, 'Should have at least one surviving cluster'
         surviving_cluster_ids = {event.cluster_id for _, _, event in fake_db.captured_clusters}
 
         # UNCONDITIONAL ASSERTION: Death cluster_id must be ABSENT from cluster inserts.
@@ -558,28 +555,28 @@ class TestRunCycle:
         # of timestamped_clusters (current clusters only), so death events appended after
         # per-cluster events can never pair with written rows.
         assert prior_cluster_id not in surviving_cluster_ids, (
-            f"Death cluster {prior_cluster_id} must not appear in cluster inserts. "
-            f"Got cluster IDs: {surviving_cluster_ids}. "
-            f"This indicates death events are not being properly filtered."
+            f'Death cluster {prior_cluster_id} must not appear in cluster inserts. '
+            f'Got cluster IDs: {surviving_cluster_ids}. '
+            f'This indicates death events are not being properly filtered.'
         )
 
         # UNCONDITIONAL ASSERTION: Surviving cluster membership MUST be present
         # At least 4 rows (one for each coordinated member)
         assert len(fake_db.captured_membership) >= 4, (
-            f"Should have at least 4 membership rows for surviving cluster members; "
-            f"got {len(fake_db.captured_membership)}"
+            f'Should have at least 4 membership rows for surviving cluster members; '
+            f'got {len(fake_db.captured_membership)}'
         )
 
         # UNCONDITIONAL ASSERTION: Death cluster member must not appear in membership inserts
         captured_membership_dids = {did for _, _, did in fake_db.captured_membership}
         assert prior_member not in captured_membership_dids, (
-            f"Death cluster member {prior_member} must not appear in membership inserts"
+            f'Death cluster member {prior_member} must not appear in membership inserts'
         )
 
         # UNCONDITIONAL ASSERTION: All captured cluster events must be non-death types
         for _, _, event in fake_db.captured_clusters:
             assert event.evolution_type != 'death', (
-                f"Death events must be skipped in cluster writes; got evolution_type={event.evolution_type}"
+                f'Death events must be skipped in cluster writes; got evolution_type={event.evolution_type}'
             )
 
 
@@ -696,7 +693,10 @@ class TestRunCycleExclusions:
         self._minimal_shares(fake_db)
 
         exclusions = Exclusions.from_mapping(
-            {'excluded_domains': ['static.klipy.com', 'klipy.com'], 'excluded_dids': ['did:plc:weatherbot22222222222222']}
+            {
+                'excluded_domains': ['static.klipy.com', 'klipy.com'],
+                'excluded_dids': ['did:plc:weatherbot22222222222222'],
+            }
         )
         run_cycle(fake_db, app_config, run_date=date(2026, 7, 7), exclusions=exclusions)
 

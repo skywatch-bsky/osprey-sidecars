@@ -1,14 +1,13 @@
 # pattern: Imperative Shell
 """OpenTelemetry setup and low-cardinality helpers for quote-cosharing."""
 
-from __future__ import annotations
-
 import logging
 import threading
 import time
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Iterator
+from typing import Any
 
 from opentelemetry import metrics, trace
 from opentelemetry.metrics import Counter, Histogram, Meter
@@ -217,7 +216,7 @@ def set_run_attributes(span: Span, attrs: dict[str, Any]) -> None:
 
 
 @contextmanager
-def stage_span(handles: TelemetryHandles, name: str, **attrs: Any) -> Iterator[Span]:
+def stage_span(handles: TelemetryHandles, name: str, **attrs: Any) -> Generator[Span]:
     start = time.monotonic()
     span_attrs = low_cardinality_attributes(attrs, include_run_date=True)
     metric_attrs = low_cardinality_attributes({'stage': name.rsplit('.', 1)[-1], **attrs}, include_run_date=False)

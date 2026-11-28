@@ -1,14 +1,12 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
 import logging
 import signal
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from signup_anomaly.analyzer import score_rows
 from signup_anomaly.config import AppConfig
-from signup_anomaly.db import SignupAnomalyDb
+from signup_anomaly.db import SignupAnomalyDb, SignupAnomalyDbLike
 from signup_anomaly.queries import (
     daily_aggregation_query,
     hourly_aggregation_query,
@@ -38,8 +36,8 @@ def _handle_signal(signum: int, _frame: object) -> None:
     _shutdown = True
 
 
-def run_cycle(db: SignupAnomalyDb, config: AppConfig, telemetry: TelemetryHandles | None = None) -> None:
-    run_timestamp = datetime.now(timezone.utc)
+def run_cycle(db: SignupAnomalyDbLike, config: AppConfig, telemetry: TelemetryHandles | None = None) -> None:
+    run_timestamp = datetime.now(UTC)
     telemetry = telemetry or noop_telemetry()
 
     with telemetry.tracer.start_as_current_span(

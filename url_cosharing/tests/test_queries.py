@@ -552,7 +552,9 @@ class TestFetchUrlSharesQuery:
 
     def test_multiple_domain_entries_combined_with_and(self, base_config: AnalysisConfig) -> None:
         """A row is kept only if it survives EVERY domain entry."""
-        exclusions = Exclusions.from_mapping({'excluded_domains': ['a.example.com', 'b.example.com'], 'excluded_dids': []})
+        exclusions = Exclusions.from_mapping(
+            {'excluded_domains': ['a.example.com', 'b.example.com'], 'excluded_dids': []}
+        )
         query = fetch_url_shares_query(base_config, AS_OF, exclusions)
         first = query.index("lower(domain(url)) = 'a.example.com'")
         second = query.index("lower(domain(url)) = 'b.example.com'")

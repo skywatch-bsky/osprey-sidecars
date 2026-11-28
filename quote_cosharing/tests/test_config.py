@@ -1,4 +1,6 @@
 # pattern: Functional Core
+import dataclasses
+
 import pytest
 
 from quote_cosharing.config import AnalysisConfig, AppConfig, ClickHouseConfig
@@ -60,7 +62,7 @@ class TestClickHouseConfig:
             password='clickhouse',
             database='default',
         )
-        with pytest.raises(Exception):
+        with pytest.raises(dataclasses.FrozenInstanceError):
             config.host = 'newhost'  # type: ignore
 
 
@@ -171,7 +173,7 @@ class TestAnalysisConfig:
         assert config.source_table == 'src.results'
 
     def test_is_frozen(self, base_analysis_config: AnalysisConfig) -> None:
-        with pytest.raises(Exception):
+        with pytest.raises(dataclasses.FrozenInstanceError):
             base_analysis_config.interval_seconds = 1200  # type: ignore
 
     def test_construct_directly(self) -> None:
@@ -208,7 +210,7 @@ class TestAppConfig:
         monkeypatch.setenv('OSPREY_CLICKHOUSE_HOST', 'ch.example.com')
         config = AppConfig.from_env()
 
-        with pytest.raises(Exception):
+        with pytest.raises(dataclasses.FrozenInstanceError):
             config.analysis = AnalysisConfig.from_env()  # type: ignore
 
     def test_construct_directly(self) -> None:

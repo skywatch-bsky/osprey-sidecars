@@ -140,13 +140,12 @@ class TestDismantleSurface:
 
         # Check that quantile pairs appear in surface
         expected_pairs = {
-            (0.5, 0.3), (0.5, 0.9),
-            (0.9, 0.3), (0.9, 0.9),
+            (0.5, 0.3),
+            (0.5, 0.9),
+            (0.9, 0.3),
+            (0.9, 0.9),
         }
-        actual_pairs = {
-            (cell.edge_quantile, cell.centrality_quantile)
-            for cell in result.surface
-        }
+        actual_pairs = {(cell.edge_quantile, cell.centrality_quantile) for cell in result.surface}
         assert actual_pairs == expected_pairs
 
     def test_isolates_dropped_before_density(self):
@@ -159,7 +158,7 @@ class TestDismantleSurface:
         # 5-clique: all pairs in {a,b,c,d,e} connected
         edges = []
         for i in range(5):
-            for j in range(i+1, 5):
+            for j in range(i + 1, 5):
                 edges.append((i, j))
         weights = [0.9] * len(edges)
         graph.add_edges(edges)
@@ -429,13 +428,12 @@ class TestDismantleNoTransition:
         # Core membership must be deterministic across runs
         core1_names = {v['name'] for v in result1.core.vs} if result1.core.vcount() > 0 else set()
         core2_names = {v['name'] for v in result2.core.vs} if result2.core.vcount() > 0 else set()
-        assert core1_names == core2_names, f"Determinism violated: {core1_names} vs {core2_names}"
+        assert core1_names == core2_names, f'Determinism violated: {core1_names} vs {core2_names}'
 
         # Surface cells must be identical across runs
-        for cell1, cell2 in zip(result1.surface, result2.surface):
+        for cell1, cell2 in zip(result1.surface, result2.surface, strict=False):
             assert cell1.surviving_nodes == cell2.surviving_nodes
             assert cell1.min_component_density == cell2.min_component_density
-
 
     def test_disconnected_equal_components_both_recovered(self):
         """Two equally dense cliques in separate components must both survive.

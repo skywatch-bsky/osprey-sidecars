@@ -6,7 +6,6 @@ Reads the same URL_COSHARING_* / OSPREY_CLICKHOUSE_* env vars as the sidecar,
 fetches the current window from ClickHouse, runs the full similarity +
 dismantling pipeline, and prints the per-cell surface as TSV to stdout.
 """
-from __future__ import annotations
 
 import logging
 import sys

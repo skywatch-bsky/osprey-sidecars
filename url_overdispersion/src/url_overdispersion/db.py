@@ -1,9 +1,8 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Sequence
+from typing import Protocol
 
 import clickhouse_connect
 
@@ -62,6 +61,16 @@ def _ensure_datetime(value: date | datetime) -> datetime:
     if isinstance(value, datetime):
         return value
     return datetime.combine(value, datetime.min.time())
+
+
+class UrlOverdispersionDbLike(Protocol):
+    """DB surface consumed by main.run_cycle; unit tests substitute in-memory fakes."""
+
+    def fetch_aggregated_rows(self, query: str) -> list[AggregatedRow]: ...
+
+    def insert_results(self, table: str, results: Sequence[ScoredResult]) -> None: ...
+
+    def close(self) -> None: ...
 
 
 class UrlOverdispersionDb:

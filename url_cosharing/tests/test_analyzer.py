@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 import re
 from datetime import date, datetime, timedelta
 
@@ -487,13 +485,13 @@ class TestClusterCore:
 
         # With LOW bridge weight, CPM separates the cliques
         results_low_bridge = cluster_core(core, matrix, tfidf, resolution=0.05, min_cluster_size=3)
-        assert len(results_low_bridge) == 2, "CPM should separate cliques with low bridge weight"
+        assert len(results_low_bridge) == 2, 'CPM should separate cliques with low bridge weight'
         assert all(r.member_count == 3 for r in results_low_bridge)
 
         # Verify weights are actually honoured: high bridge weight keeps them together
         core.es['similarity'] = [0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9]  # Bridge now 0.9
         results_high_bridge = cluster_core(core, matrix, tfidf, resolution=0.05, min_cluster_size=3)
-        assert len(results_high_bridge) == 1, "CPM should merge cliques with high bridge weight"
+        assert len(results_high_bridge) == 1, 'CPM should merge cliques with high bridge weight'
         assert results_high_bridge[0].member_count == 6
 
     def test_cluster_core_filters_small_clusters(self) -> None:
@@ -632,15 +630,15 @@ class TestClusterCore:
         sample_urls = results[0].sample_urls
 
         # Unconditional assertion: both URLs must be present
-        assert 'exclusive_url' in sample_urls, "exclusive_url must be in sample_urls"
-        assert 'shared_url' in sample_urls, "shared_url must be in sample_urls"
+        assert 'exclusive_url' in sample_urls, 'exclusive_url must be in sample_urls'
+        assert 'shared_url' in sample_urls, 'shared_url must be in sample_urls'
 
         # Unconditional assertion: high_mass_url ranks before low_mass_url
         exclusive_idx = sample_urls.index('exclusive_url')
         shared_idx = sample_urls.index('shared_url')
         assert exclusive_idx < shared_idx, (
-            f"exclusive_url (high TF-IDF mass) must rank before shared_url (low mass); "
-            f"got indices {exclusive_idx} and {shared_idx}"
+            f'exclusive_url (high TF-IDF mass) must rank before shared_url (low mass); '
+            f'got indices {exclusive_idx} and {shared_idx}'
         )
 
     def test_cluster_core_sample_urls_no_zeros(self) -> None:
@@ -720,8 +718,8 @@ class TestClusterCore:
         results3 = cluster_core(core, matrix, tfidf, resolution=0.05, min_cluster_size=3)
 
         # All runs should produce identical membership sets
-        assert len(results1) == len(results2) == len(results3), "Cluster count should be deterministic"
-        assert len(results1) == 2, "Should produce 2 clusters"
+        assert len(results1) == len(results2) == len(results3), 'Cluster count should be deterministic'
+        assert len(results1) == 2, 'Should produce 2 clusters'
 
         # Cluster members must match across runs
         members1 = [frozenset(r.members) for r in results1]

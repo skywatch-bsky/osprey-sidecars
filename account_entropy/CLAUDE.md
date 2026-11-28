@@ -1,6 +1,6 @@
 # Account Entropy Sidecar
 
-Last verified: 2026-07-06
+Last verified: 2026-11-28
 
 ## Purpose
 
@@ -58,6 +58,7 @@ In addition to scoring timestamps, identifiers, and raw entropy in bits:
 ## Commands
 
 - `cd account_entropy && uv run pytest` — Run tests
+- `cd account_entropy && uv run ty check` — Type check
 - `docker compose up account-entropy` — Start sidecar
 
 

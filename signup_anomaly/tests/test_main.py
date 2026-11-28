@@ -1,6 +1,4 @@
-from __future__ import annotations
-
-from typing import Sequence
+from collections.abc import Sequence
 
 import pytest
 
@@ -583,15 +581,15 @@ def telemetry_handles():
     tracer = provider.get_tracer('signup_anomaly.tests')
     handles = TelemetryHandles(
         tracer=tracer,
-        meter=object(),  # type: ignore[arg-type]
-        runs_total=RecordingCounter(),  # type: ignore[arg-type]
-        runs_failed_total=RecordingCounter(),  # type: ignore[arg-type]
-        run_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type]
-        stage_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type]
-        rows_fetched=RecordingHistogram(),  # type: ignore[arg-type]
-        rows_scored=RecordingHistogram(),  # type: ignore[arg-type]
-        results_inserted=RecordingHistogram(),  # type: ignore[arg-type]
-        anomaly_count=RecordingHistogram(),  # type: ignore[arg-type]
+        meter=object(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        runs_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        runs_failed_total=RecordingCounter(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        run_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        stage_duration_seconds=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        rows_fetched=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        rows_scored=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        results_inserted=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
+        anomaly_count=RecordingHistogram(),  # type: ignore[arg-type, ty:invalid-argument-type]
         shutdown_callbacks=(provider.shutdown,),
     )
     return handles, exporter
@@ -661,7 +659,7 @@ def test_run_cycle_failure_records_error_type_and_reraises(app_config: AppConfig
     handles, _ = telemetry_handles
     fake_db = FakeDb()
 
-    def fail(_query: str):
+    def fail(query: str) -> list[AggregatedRow]:
         raise RuntimeError('private failure message')
 
     fake_db.fetch_aggregated_rows = fail

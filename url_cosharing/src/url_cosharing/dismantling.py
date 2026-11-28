@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 import logging
 import warnings
 from dataclasses import dataclass
@@ -75,11 +73,7 @@ def _apply_thresholds(
     # Guard against float representation differences between np.quantile output and
     # vertex centralities so >= partitioning at grid boundaries is deterministic.
     tolerance = 1e-10
-    keep = [
-        idx
-        for idx, value in enumerate(centralities)
-        if value >= centrality_threshold - tolerance
-    ]
+    keep = [idx for idx, value in enumerate(centralities) if value >= centrality_threshold - tolerance]
     sub = graph.induced_subgraph(keep)
     sub.delete_edges(sub.es.select(similarity_lt=edge_threshold))
     sub.delete_vertices(sub.vs.select(_degree=0))
@@ -168,7 +162,7 @@ def dismantle(
 
     guardrail_triggered = False
     max_flagged = min(max_flagged_fraction * graph.vcount(), float(max_flagged_accounts))
-    for jump, cell_density, i, j in candidates:
+    for _jump, cell_density, i, j in candidates:
         if cell_density < density_floor:
             continue
         sub = subgraphs[(i, j)]

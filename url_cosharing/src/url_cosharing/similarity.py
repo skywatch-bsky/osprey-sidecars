@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 import igraph as ig
@@ -80,7 +78,7 @@ def build_similarity_graph(tfidf: csr_array, accounts: tuple[str, ...], edge_eps
 
     sims = triu(tfidf @ tfidf.T, k=1).tocoo()
     keep = sims.data >= edge_epsilon
-    edges = list(zip(sims.row[keep].tolist(), sims.col[keep].tolist()))
+    edges = list(zip(sims.row[keep].tolist(), sims.col[keep].tolist(), strict=False))
     weights = np.minimum(sims.data[keep], 1.0).tolist()
 
     graph.add_edges(edges)

@@ -1,9 +1,8 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Sequence
+from typing import Protocol
 
 import clickhouse_connect
 
@@ -42,6 +41,16 @@ class ScoredResult:
     rolling_mean: float | None
     rolling_variance: float | None
     dispersion_index: float | None
+
+
+class SignupAnomalyDbLike(Protocol):
+    """DB surface consumed by main.run_cycle; unit tests substitute in-memory fakes."""
+
+    def fetch_aggregated_rows(self, query: str) -> list[AggregatedRow]: ...
+
+    def insert_results(self, table: str, results: Sequence[ScoredResult]) -> None: ...
+
+    def close(self) -> None: ...
 
 
 class SignupAnomalyDb:

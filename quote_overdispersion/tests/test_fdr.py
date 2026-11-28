@@ -1,8 +1,6 @@
 # pattern: Functional Core
 """Tests for Benjamini-Hochberg FDR adjustment."""
 
-from __future__ import annotations
-
 import pytest
 
 from quote_overdispersion.fdr import bh_adjust
@@ -41,7 +39,7 @@ class TestBhAdjust:
         q_values = bh_adjust(p_values)
 
         # Sort both together
-        sorted_pairs = sorted(zip(p_values, q_values), key=lambda x: x[0])
+        sorted_pairs = sorted(zip(p_values, q_values, strict=False), key=lambda x: x[0])
         sorted_q = [q for _, q in sorted_pairs]
 
         # Check monotonicity
@@ -54,7 +52,7 @@ class TestBhAdjust:
         q_values = bh_adjust(p_values)
 
         # Sort both together
-        sorted_pairs = sorted(zip(p_values, q_values), key=lambda x: x[0])
+        sorted_pairs = sorted(zip(p_values, q_values, strict=False), key=lambda x: x[0])
         sorted_q = [q for _, q in sorted_pairs]
 
         # Check monotonicity
@@ -62,7 +60,7 @@ class TestBhAdjust:
             assert sorted_q[i] <= sorted_q[i + 1]
 
         # Also check q >= p
-        for p, q in zip(p_values, q_values):
+        for p, q in zip(p_values, q_values, strict=False):
             assert q >= p
 
     def test_ac2_1_order_preserved(self) -> None:
@@ -118,7 +116,7 @@ class TestBhAdjust:
         q_values = bh_adjust(p_values)
 
         # Verify q >= p for all
-        for p, q in zip(p_values, q_values):
+        for p, q in zip(p_values, q_values, strict=False):
             assert q >= p
 
         # Verify monotonicity in q when p is ordered

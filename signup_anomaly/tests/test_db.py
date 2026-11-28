@@ -63,7 +63,7 @@ class TestAggregatedRow:
             population_dispersion_index=None,
         )
         with pytest.raises(AttributeError):
-            row.observed_count = 100
+            row.observed_count = 100  # ty: ignore[invalid-assignment]
 
     def test_empty_sample_dids(self) -> None:
         row = AggregatedRow(
@@ -176,7 +176,7 @@ class TestScoredResult:
             dispersion_index=None,
         )
         with pytest.raises(AttributeError):
-            result.observed_count = 100
+            result.observed_count = 100  # ty: ignore[invalid-assignment]
 
     def test_create_with_empty_sample_dids(self) -> None:
         now = datetime(2026, 3, 20, 12, 0, 0)

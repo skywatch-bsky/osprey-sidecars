@@ -64,6 +64,7 @@ class TestSqlFinalRowsNotRefiltered:
         assert result.urls_eligible == 2
         assert result.matrix.counts.sum() == 2
 
+
 class TestBuildShareMatrix:
     """Tests for sparse account-by-url share matrix."""
 
@@ -80,10 +81,12 @@ class TestBuildShareMatrix:
         assert matrix.urls == ('u1', 'u2')
 
         dense = matrix.counts.toarray()
-        expected = np.array([
-            [2.0, 1.0],  # a1: u1=2, u2=1
-            [0.0, 3.0],  # a2: u1=0, u2=3
-        ])
+        expected = np.array(
+            [
+                [2.0, 1.0],  # a1: u1=2, u2=1
+                [0.0, 3.0],  # a2: u1=0, u2=3
+            ]
+        )
         np.testing.assert_array_equal(dense, expected)
 
     def test_duplicate_entries_sum(self):
@@ -115,6 +118,7 @@ class TestBuildShareMatrix:
 
         assert matrix.accounts == ('a1', 'a2', 'a3')
         assert matrix.urls == ('u1', 'u2', 'u3')
+
 
 class TestTfidfTransform:
     """Tests for hand-rolled sparse TF-IDF transform."""
@@ -191,6 +195,7 @@ class TestTfidfTransform:
 
         assert np.all(np.isfinite(result.data))
         assert np.all(result.data >= 0)
+
 
 class TestBuildSimilarityGraph:
     """Tests for TF-IDF cosine similarity graph."""
@@ -288,6 +293,7 @@ class TestBuildSimilarityGraph:
         graph = build_similarity_graph(tfidf, ('acc1', 'acc2'), edge_epsilon=0.0)
 
         assert [v['name'] for v in graph.vs] == ['acc1', 'acc2']
+
 
 class TestSimilarityNetwork:
     """End-to-end integration tests."""

@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 from dataclasses import replace
 from datetime import datetime
 
@@ -79,7 +77,7 @@ def score_rows(
     provisional = [score_row(row, config, granularity, run_timestamp) for row in rows]
     q_values = bh_adjust([r.p_value for r in provisional])
     results = []
-    for result, q_value in zip(provisional, q_values):
+    for result, q_value in zip(provisional, q_values, strict=False):
         threshold = (
             config.daily_p_value_threshold
             if granularity == 'daily' or result.baseline_source == 'population'

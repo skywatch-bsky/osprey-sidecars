@@ -1,4 +1,6 @@
 # pattern: Functional Core
+import dataclasses
+
 import pytest
 
 from url_cosharing.config import (
@@ -76,7 +78,7 @@ class TestClickHouseConfig:
             password='clickhouse',
             database='default',
         )
-        with pytest.raises(Exception):
+        with pytest.raises(dataclasses.FrozenInstanceError):
             config.host = 'newhost'  # type: ignore
 
 
@@ -211,7 +213,7 @@ class TestAnalysisConfig:
         assert config.source_table == 'src.results'
 
     def test_is_frozen(self, base_analysis_config: AnalysisConfig) -> None:
-        with pytest.raises(Exception):
+        with pytest.raises(dataclasses.FrozenInstanceError):
             base_analysis_config.interval_seconds = 1200  # type: ignore
 
     def test_construct_directly(self) -> None:
@@ -447,7 +449,7 @@ class TestAppConfig:
         monkeypatch.setenv('OSPREY_CLICKHOUSE_HOST', 'ch.example.com')
         config = AppConfig.from_env()
 
-        with pytest.raises(Exception):
+        with pytest.raises(dataclasses.FrozenInstanceError):
             config.analysis = AnalysisConfig.from_env()  # type: ignore
 
     def test_construct_directly(self) -> None:
@@ -576,7 +578,7 @@ class TestExclusions:
         """Injection defence: quote/backslash payloads cannot survive validation,
         so the generated SQL cannot be broken out of."""
         with pytest.raises(ValueError, match='invalid DID'):
-            parse_exclusions("excluded_dids:\n  - \"did:plc:abc','did:plc:evil\"\n")
+            parse_exclusions('excluded_dids:\n  - "did:plc:abc\',\'did:plc:evil"\n')
 
     def test_content_hash_stable_and_content_sensitive(self) -> None:
         """Same entries in any order/duplication hash identically; any content
@@ -650,4 +652,4 @@ class TestExclusions:
     def test_exclusions_is_frozen(self) -> None:
         exclusions = Exclusions.empty()
         with pytest.raises(AttributeError):
-            exclusions.excluded_domains = ('a.example.com',)  # type: ignore[misc]
+            exclusions.excluded_domains = ('a.example.com',)  # type: ignore[misc, ty:invalid-assignment]

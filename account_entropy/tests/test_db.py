@@ -44,7 +44,7 @@ class TestAccountActivityRow:
             sample_rkeys=['rkey1'],
         )
         with pytest.raises(AttributeError):
-            row.post_count = 100
+            row.post_count = 100  # ty: ignore[invalid-assignment]
 
 
 class TestScoredResult:
@@ -166,7 +166,7 @@ class TestScoredResult:
             sample_rkeys=['rkey1'],
         )
         with pytest.raises(AttributeError):
-            result.post_count = 100
+            result.post_count = 100  # ty: ignore[invalid-assignment]
 
 
 class TestAccountEntropyDb:

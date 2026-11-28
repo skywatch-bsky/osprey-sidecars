@@ -1,14 +1,12 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
 import logging
 import signal
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from account_entropy.analyzer import score_accounts
 from account_entropy.config import AppConfig
-from account_entropy.db import AccountEntropyDb
+from account_entropy.db import AccountEntropyDb, AccountEntropyDbLike
 from account_entropy.queries import account_activity_query
 from account_entropy.telemetry import (
     TelemetryHandles,
@@ -36,8 +34,8 @@ def _handle_signal(signum: int, _frame: object) -> None:
     _shutdown = True
 
 
-def run_cycle(db: AccountEntropyDb, config: AppConfig, telemetry: TelemetryHandles | None = None) -> None:
-    run_timestamp = datetime.now(timezone.utc)
+def run_cycle(db: AccountEntropyDbLike, config: AppConfig, telemetry: TelemetryHandles | None = None) -> None:
+    run_timestamp = datetime.now(UTC)
     window_end = run_timestamp
     window_start = run_timestamp - timedelta(days=config.analysis.window_days)
     telemetry = telemetry or noop_telemetry()

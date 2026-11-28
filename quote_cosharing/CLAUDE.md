@@ -1,6 +1,6 @@
 # Quote Post Co-Sharing Graph Sidecar
 
-Last verified: 2026-07-06
+Last verified: 2026-11-28
 
 ## Purpose
 
@@ -41,6 +41,7 @@ Pairs in `quote_cosharing_pairs` carry two weights:
 ## Commands
 
 - `cd quote_cosharing && uv run pytest` — Run tests
+- `cd quote_cosharing && uv run ty check` — Type check
 - `docker compose up quote-cosharing` — Start sidecar
 
 

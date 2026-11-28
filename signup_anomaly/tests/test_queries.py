@@ -186,7 +186,9 @@ class TestHourlyAggregationQuery:
     def test_hourly_account_age_filter_upper_bound(self, base_config: AnalysisConfig) -> None:
         """AccountCreatedAt must be bounded above to exclude future-dated values."""
         query = hourly_aggregation_query(base_config)
-        assert 'parseDateTime64BestEffortOrNull(AccountCreatedAt) < toStartOfHour(__timestamp) + INTERVAL 1 HOUR' in query
+        assert (
+            'parseDateTime64BestEffortOrNull(AccountCreatedAt) < toStartOfHour(__timestamp) + INTERVAL 1 HOUR' in query
+        )
 
     def test_hourly_signup_count_uses_distinct(self, base_config: AnalysisConfig) -> None:
         """signup_count must count distinct accounts, not raw events."""

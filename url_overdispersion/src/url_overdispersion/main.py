@@ -1,14 +1,12 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
 import logging
 import signal
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from url_overdispersion.analyzer import score_rows
 from url_overdispersion.config import AppConfig
-from url_overdispersion.db import UrlOverdispersionDb
+from url_overdispersion.db import UrlOverdispersionDb, UrlOverdispersionDbLike
 from url_overdispersion.queries import (
     daily_aggregation_query,
     hourly_aggregation_query,
@@ -38,8 +36,8 @@ def _handle_signal(signum: int, _frame: object) -> None:
     _shutdown = True
 
 
-def run_cycle(db: UrlOverdispersionDb, config: AppConfig, telemetry: TelemetryHandles | None = None) -> None:
-    run_timestamp = datetime.now(timezone.utc)
+def run_cycle(db: UrlOverdispersionDbLike, config: AppConfig, telemetry: TelemetryHandles | None = None) -> None:
+    run_timestamp = datetime.now(UTC)
     telemetry = telemetry or noop_telemetry()
 
     with telemetry.tracer.start_as_current_span(

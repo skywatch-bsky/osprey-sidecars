@@ -17,7 +17,6 @@ TTL was removed 2026-07-07 to keep snapshots for post-hoc analysis).
 Errors abort the run rather than skipping a day — a gap would corrupt
 evolution tracking for the days after it. Re-running the full range is safe.
 """
-from __future__ import annotations
 
 import logging
 import sys
@@ -74,8 +73,10 @@ def main() -> None:
     config = AppConfig.from_env()
     # Fail fast on a missing/invalid exclusions file before touching history.
     try:
-        exclusions = load_exclusions(config.analysis.exclusions_file) if config.analysis.exclusions_file else (
-            Exclusions.empty()
+        exclusions = (
+            load_exclusions(config.analysis.exclusions_file)
+            if config.analysis.exclusions_file
+            else (Exclusions.empty())
         )
     except (OSError, ValueError) as exc:
         logger.error(f'failed to load exclusions: {exc}')

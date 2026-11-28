@@ -19,9 +19,9 @@ verifies:
 
 The scratch table is dropped after the run.
 """
-from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from datetime import date, datetime
 
 import pytest
@@ -46,7 +46,8 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture
-def db() -> CosharingDb:
+def db() -> Iterator[CosharingDb]:
+    assert INTEGRATION_HOST is not None  # module-level pytestmark skips everything when unset
     config = ClickHouseConfig.from_env()
     config = ClickHouseConfig(
         host=INTEGRATION_HOST,
@@ -101,13 +102,49 @@ def test_exclusion_predicates_against_live_clickhouse(db: CosharingDb) -> None:
 
     rows = [
         # did:plc:sharer shares one URL from each host class under test
-        (datetime(2026, 7, 7, 10, 0, 0), 'did:plc:sharer', 'app.bsky.feed.post', 'create', ['https://klipy.com/gif.gif']),
-        (datetime(2026, 7, 7, 10, 1, 0), 'did:plc:sharer', 'app.bsky.feed.post', 'create', ['https://static.klipy.com/gif.gif']),
-        (datetime(2026, 7, 7, 10, 2, 0), 'did:plc:sharer', 'app.bsky.feed.post', 'create', ['https://sub.static.klipy.com/gif.gif']),
-        (datetime(2026, 7, 7, 10, 3, 0), 'did:plc:sharer', 'app.bsky.feed.post', 'create', ['https://evil-klipy.com/gif.gif']),
-        (datetime(2026, 7, 7, 10, 4, 0), 'did:plc:sharer', 'app.bsky.feed.post', 'create', ['https://example.com/page.gif']),
+        (
+            datetime(2026, 7, 7, 10, 0, 0),
+            'did:plc:sharer',
+            'app.bsky.feed.post',
+            'create',
+            ['https://klipy.com/gif.gif'],
+        ),
+        (
+            datetime(2026, 7, 7, 10, 1, 0),
+            'did:plc:sharer',
+            'app.bsky.feed.post',
+            'create',
+            ['https://static.klipy.com/gif.gif'],
+        ),
+        (
+            datetime(2026, 7, 7, 10, 2, 0),
+            'did:plc:sharer',
+            'app.bsky.feed.post',
+            'create',
+            ['https://sub.static.klipy.com/gif.gif'],
+        ),
+        (
+            datetime(2026, 7, 7, 10, 3, 0),
+            'did:plc:sharer',
+            'app.bsky.feed.post',
+            'create',
+            ['https://evil-klipy.com/gif.gif'],
+        ),
+        (
+            datetime(2026, 7, 7, 10, 4, 0),
+            'did:plc:sharer',
+            'app.bsky.feed.post',
+            'create',
+            ['https://example.com/page.gif'],
+        ),
         # a did-excluded account sharing a benign URL
-        (datetime(2026, 7, 7, 10, 5, 0), 'did:plc:excludemexxxxxxxxxxxxxxx', 'app.bsky.feed.post', 'create', ['https://example.com/mine.gif']),
+        (
+            datetime(2026, 7, 7, 10, 5, 0),
+            'did:plc:excludemexxxxxxxxxxxxxxx',
+            'app.bsky.feed.post',
+            'create',
+            ['https://example.com/mine.gif'],
+        ),
     ]
     client.insert(
         table=SCRATCH_TABLE,
@@ -137,8 +174,6 @@ def test_exclusion_predicates_against_live_clickhouse(db: CosharingDb) -> None:
     # Exact DID exclusion removes the account entirely.
     assert not any(did == 'did:plc:excludemexxxxxxxxxxxxxxx' for did, _ in returned)
 
-    suppressed = db.fetch_excluded_shares_count(
-        fetch_excluded_shares_count_query(config, date(2026, 7, 8), exclusions)
-    )
+    suppressed = db.fetch_excluded_shares_count(fetch_excluded_shares_count_query(config, date(2026, 7, 8), exclusions))
     # 3 klipy-family rows + 1 did-excluded row
     assert suppressed == 4

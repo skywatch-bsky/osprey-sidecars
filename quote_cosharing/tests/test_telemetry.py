@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from quote_cosharing.config import TelemetryConfig
 from quote_cosharing.telemetry import low_cardinality_attributes, record_failure, setup_telemetry
 

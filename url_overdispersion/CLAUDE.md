@@ -1,6 +1,6 @@
 # URL Overdispersion Sidecar
 
-Last verified: 2026-07-06
+Last verified: 2026-11-28
 
 ## Purpose
 
@@ -65,6 +65,7 @@ These columns enable recomputing dispersion factors and FDR adjustments without 
 ## Commands
 
 - `cd url_overdispersion && uv run pytest` — Run tests
+- `cd url_overdispersion && uv run ty check` — Type check
 - `docker compose up url-overdispersion` — Start sidecar
 
 

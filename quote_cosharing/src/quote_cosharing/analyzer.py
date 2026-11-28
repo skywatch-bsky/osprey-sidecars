@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
@@ -153,7 +151,7 @@ def cluster_graph(graph: ig.Graph, resolution: float, min_cluster_size: int) -> 
         clusters_by_id[cluster_id].append(vertex_idx)
 
     results = []
-    for cluster_id, vertex_indices in clusters_by_id.items():
+    for _cluster_id, vertex_indices in clusters_by_id.items():
         if len(vertex_indices) < min_cluster_size:
             continue
 

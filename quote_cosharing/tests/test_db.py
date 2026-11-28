@@ -53,7 +53,7 @@ class TestPairRow:
             shared_uris=['at://did:plc:user1/app.bsky.feed.post/abc123'],
         )
         with pytest.raises(AttributeError):
-            row.weight = 10
+            row.weight = 10  # ty: ignore[invalid-assignment]
 
 
 class TestMembershipRow:
@@ -74,7 +74,7 @@ class TestMembershipRow:
             did='did:plc:user1',
         )
         with pytest.raises(AttributeError):
-            row.did = 'did:plc:user2'
+            row.did = 'did:plc:user2'  # ty: ignore[invalid-assignment]
 
 
 class TestMemberTimestamp:
@@ -94,7 +94,7 @@ class TestMemberTimestamp:
             ts=ts,
         )
         with pytest.raises(AttributeError):
-            row.did = 'did:plc:user2'
+            row.did = 'did:plc:user2'  # ty: ignore[invalid-assignment]
 
 
 class TestQuoteCosharingDb:

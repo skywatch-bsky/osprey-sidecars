@@ -1,6 +1,6 @@
 # URL Co-Sharing Graph Sidecar
 
-Last verified: 2026-07-07
+Last verified: 2026-11-28
 
 ## Purpose
 
@@ -52,6 +52,7 @@ Functional Core / Imperative Shell:
 ## Commands
 
 - `cd url_cosharing && uv run pytest` — Run tests (`URL_COSHARING_INTEGRATION_CH_HOST` unset skips the live-ClickHouse exclusion test; see `tests/test_integration_clickhouse.py`)
+- `cd url_cosharing && uv run ty check` — Type check
 - `uv run python -m url_cosharing.calibrate` — Dump density-surface grid for calibration (honors exclusions)
 - `uv run python -m url_cosharing.backfill START_DATE [END_DATE]` — Recompute historical run_dates (inclusive ISO dates, oldest→newest so evolution chains; overwrites existing rows per run_date; bounded by source-table retention; runs under the exclusions revision loaded at startup)
 - `docker compose up url-cosharing` — Start sidecar (compose mounts the exclusions file read-only)

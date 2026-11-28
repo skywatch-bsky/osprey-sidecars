@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from __future__ import annotations
-
 import hashlib
 import os
 import re
@@ -125,18 +123,16 @@ class Exclusions:
             if not isinstance(entry, str):
                 raise ValueError(f'excluded_dids entries must be strings: {entry!r}')
             if not _DID_PATTERN.match(entry.strip()):
-                raise ValueError(
-                    f'invalid DID in excluded_dids (expected did:plc: + 24 chars of [a-z2-7]): {entry!r}'
-                )
+                raise ValueError(f'invalid DID in excluded_dids (expected did:plc: + 24 chars of [a-z2-7]): {entry!r}')
             dids.append(entry.strip())
 
         domains = sorted(set(domains))
         dids = sorted(set(dids))
         hasher = hashlib.sha256()
         for domain in domains:
-            hasher.update(f'domain:{domain}\n'.encode('utf-8'))
+            hasher.update(f'domain:{domain}\n'.encode())
         for did in dids:
-            hasher.update(f'did:{did}\n'.encode('utf-8'))
+            hasher.update(f'did:{did}\n'.encode())
         return cls(excluded_domains=tuple(domains), excluded_dids=tuple(dids), content_hash=hasher.hexdigest())
 
 
@@ -165,7 +161,7 @@ def load_exclusions(path: str) -> Exclusions:
     content — callers that must not start with bad exclusions fail fast on
     these; the daemon's hot-reload path wraps this in load_exclusions_with_fallback.
     """
-    with open(path, 'r', encoding='utf-8') as handle:
+    with open(path, encoding='utf-8') as handle:
         return parse_exclusions(handle.read())
 
 

@@ -1,6 +1,6 @@
 # Signup Anomaly Detector
 
-Last verified: 2026-07-06
+Last verified: 2026-11-28
 
 ## Purpose
 Standalone sidecar that detects anomalous PDS signup patterns using negative binomial (NB) statistics with Poisson fallback, employing Benjamini–Hochberg false-discovery-rate control per cycle and granularity. Runs independently of the Osprey rules engine -- not a uv workspace member.
@@ -40,6 +40,7 @@ Cold-start handling: when a PDS has fewer than `cold_start_min_days` of history,
 
 ## Commands
 - `cd signup_anomaly && uv run pytest` -- run tests
+- `cd signup_anomaly && uv run ty check` -- type check
 - `docker compose up signup-anomaly` -- run via compose
 
 ## Invariants

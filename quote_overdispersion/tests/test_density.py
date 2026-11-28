@@ -1,8 +1,6 @@
 # pattern: Functional Core
 """Tests for beta-binomial density p-value calculation."""
 
-from __future__ import annotations
-
 import pytest
 from scipy.stats import betabinom, binom
 

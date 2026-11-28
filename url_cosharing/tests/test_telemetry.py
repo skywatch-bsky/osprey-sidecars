@@ -1,6 +1,4 @@
 # pattern: Imperative Shell tests
-from __future__ import annotations
-
 from datetime import date
 
 from url_cosharing.config import TelemetryConfig
@@ -80,7 +78,7 @@ def test_record_failure_uses_error_type_not_message() -> None:
     handles = FakeHandles()
     exc = RuntimeError('contains https://example.com and did:plc:abc')
 
-    record_failure(handles, 'fetch', exc)  # type: ignore[arg-type]
+    record_failure(handles, 'fetch', exc)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     assert handles.runs_failed_total.calls == [(1, {'stage': 'fetch', 'error.type': 'RuntimeError'})]
 
@@ -103,7 +101,7 @@ def test_record_run_metrics_records_low_cardinality_values() -> None:
         cluster_count=1,
     )
 
-    record_run_metrics(handles, run, 1.5)  # type: ignore[arg-type]
+    record_run_metrics(handles, run, 1.5)  # type: ignore[arg-type, ty:invalid-argument-type]
 
     assert handles.runs_total.calls[0][0] == 1
     assert handles.knee_not_found_total.calls == [(1, {'window_days': 7})]

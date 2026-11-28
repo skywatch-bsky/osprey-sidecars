@@ -1,30 +1,29 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"
 
 [project]
 name = "account-entropy"
 version = "0.1.0"
 description = "Account entropy detection sidecar for Osprey"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 dependencies = [
     "opentelemetry-api>=1.28.0",
     "opentelemetry-exporter-otlp>=1.28.0",
     "opentelemetry-sdk>=1.28.0",
-    "clickhouse-connect>=0.8.0",
+    "clickhouse-connect[tzdata]>=1.0,<2",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.0",
     "pytest-mock>=3.14",
+    "ruff>=0.9",
+    "ty>=0.0.1",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
-
 [tool.ruff]
-target-version = "py311"
+target-version = "py314"
 line-length = 120
 fix = true
 
@@ -39,11 +38,19 @@ select = [
     "E",
     "F",
     "I",
-    "B006",
+    "B",
+    "UP",
+    "SIM",
 ]
 ignore = [
     "E501",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["dataclasses.field"]
+
+[tool.ty.src]
+include = ["src", "tests"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

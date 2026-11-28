@@ -1,9 +1,8 @@
 # pattern: Imperative Shell
-from __future__ import annotations
-
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Sequence
+from typing import Protocol
 
 import clickhouse_connect
 
@@ -22,6 +21,28 @@ class MembershipRow:
 class MemberTimestamp:
     did: str
     ts: datetime
+
+
+class QuoteCosharingDbLike(Protocol):
+    """DB surface consumed by main.run_cycle; unit tests substitute in-memory fakes."""
+
+    def fetch_pairs(self, query: str) -> list[PairRow]: ...
+
+    def fetch_historical_membership(self, query: str) -> list[MembershipRow]: ...
+
+    def fetch_member_timestamps(self, query: str) -> list[MemberTimestamp]: ...
+
+    def delete_run_date(self, table: str, run_date: date) -> None: ...
+
+    def insert_clusters(
+        self,
+        table: str,
+        clusters: Sequence[tuple[date, TimestampedCluster, EvolutionEvent]],
+    ) -> None: ...
+
+    def insert_membership(self, table: str, membership: Sequence[tuple[date, str, str]]) -> None: ...
+
+    def close(self) -> None: ...
 
 
 class QuoteCosharingDb:

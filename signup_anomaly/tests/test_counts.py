@@ -1,8 +1,6 @@
 # pattern: Functional Core
 """Tests for dispersion-aware count p-value calculation."""
 
-from __future__ import annotations
-
 import pytest
 import scipy.special
 from scipy.stats import poisson
