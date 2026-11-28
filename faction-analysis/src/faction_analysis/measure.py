@@ -13,6 +13,7 @@ Stages: ``probes``, ``extract``, ``leiden`` (one configuration and seed offset),
 import argparse
 import hashlib
 import json
+import re
 import resource
 import shutil
 import subprocess
@@ -214,6 +215,16 @@ def extract_edges(
     return summary, built
 
 
+def cache_host_dir(host: str) -> str:
+    """A directory name derived from ``host`` that cannot leave the cache directory.
+
+    Only letters, digits, dots, dashes and underscores of ``host`` are kept. A digest of the whole string
+    keeps two hosts apart that share those characters.
+    """
+    safe = re.sub(r'[^A-Za-z0-9._-]', '_', host)[:40].strip('.') or '_'
+    return f'{safe}-{hashlib.sha256(host.encode()).hexdigest()[:12]}'
+
+
 def pull(
     runner: Runner,
     statement: rules.MeasuredStatement,
@@ -228,10 +239,10 @@ def pull(
     """
     path = None
     if cache_dir is not None:
-        if host is None:
+        if not host:
             raise ValueError('a cache directory needs the host that the answers come from')
         digest = hashlib.sha256(statement.sql.encode()).hexdigest()[:16]
-        path = cache_dir / host / f'{statement.name}-{digest}.bin'
+        path = cache_dir / cache_host_dir(host) / f'{statement.name}-{digest}.bin'
     started = time.monotonic()
     if path is not None and path.is_file():
         data = path.read_bytes()

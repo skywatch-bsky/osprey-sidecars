@@ -128,7 +128,9 @@ def test_every_hash_is_plain_uint64_even_though_source_columns_are_nullable() ->
     'uri',
     [
         # A valid shape that is longer than the limit.
-        'at://' + 'a' * queries.MAX_PARENT_URI_LENGTH + '/app.bsky.feed.post/1',
+        'at://' + 'a' * queries.MAX_PARENT_URI_BYTES + '/app.bsky.feed.post/1',
+        # Fewer characters than the limit and more bytes: each emoji is four bytes in UTF-8.
+        'at://' + '\U0001f600' * 256 + '/c/k',
         'https://did:plc:abc/app.bsky.feed.post/1',
         'at:///app.bsky.feed.post/1',
         'at://did:plc:abc/app.bsky.feed.post/1/extra',
@@ -140,9 +142,9 @@ def test_parent_uri_validator_rejects_invalid_post_uris(uri: str) -> None:
 
 def test_parent_uri_validator_accepts_a_valid_post_uri() -> None:
     assert queries.is_valid_parent_uri('at://did:plc:abc/app.bsky.feed.post/1')
-    # The length limit is inclusive.
-    longest = 'at://' + 'a' * (queries.MAX_PARENT_URI_LENGTH - len('at:///c/k')) + '/c/k'
-    assert len(longest) == queries.MAX_PARENT_URI_LENGTH
+    # The limit is inclusive and counts bytes: this value is exactly at it.
+    longest = 'at://' + 'a' * (queries.MAX_PARENT_URI_BYTES - len('at:///c/k')) + '/c/k'
+    assert len(longest.encode()) == queries.MAX_PARENT_URI_BYTES
     assert queries.is_valid_parent_uri(longest)
 
 

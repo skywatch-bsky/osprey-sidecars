@@ -358,7 +358,7 @@ LABEL_DTYPE = np.dtype([('uri_hash', '<u8'), ('kind', 'i1'), ('event_ms', '<i8')
 BLOCK_DTYPE = np.dtype([('uri_hash', '<u8'), ('event_ms', '<i8'), ('blocker', '<u8'), ('blocked', '<u8')])
 HASH_CHUNK = 100_000
 URI_CHUNK = 50_000
-# 50,000 URIs of at most queries.MAX_PARENT_URI_LENGTH characters can each render as 2N + 3 bytes
+# 50,000 URIs of at most queries.MAX_PARENT_URI_BYTES bytes can each render as 2N + 3 bytes
 # because quotes and backslashes are escaped; the extra 5 bytes per URI cover separators. 256 MiB
 # exceeds URI_CHUNK * (2 * N + 8) and HASH_CHUNK * 32 with margin.
 MAX_QUERY_SIZE = 256 * 1024 * 1024

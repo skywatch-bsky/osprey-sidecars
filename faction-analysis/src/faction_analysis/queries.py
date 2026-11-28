@@ -18,7 +18,7 @@ OPERATION_CREATE = 'create'
 OPERATION_DELETE = 'delete'
 
 _SOURCE_COLLECTIONS = (POST_COLLECTION, REPOST_COLLECTION, FOLLOW_COLLECTION, BLOCK_COLLECTION)
-MAX_PARENT_URI_LENGTH = 1024
+MAX_PARENT_URI_BYTES = 1024
 
 
 class QueryError(ValueError):
@@ -65,8 +65,14 @@ def quote_literal(value: str) -> str:
 
 
 def is_valid_parent_uri(uri: object) -> bool:
-    """Whether a value has the shape and bounded length of a post AT-URI."""
-    if not isinstance(uri, str) or len(uri) > MAX_PARENT_URI_LENGTH or not uri.startswith('at://'):
+    """Whether a value has the shape of a post AT-URI and at most ``MAX_PARENT_URI_BYTES`` UTF-8 bytes.
+
+    The bound is in bytes because the URI travels to ClickHouse as text. A value of at most N bytes renders
+    as at most 2N + 3 bytes there, with the escaping of quotes and backslashes.
+    """
+    if not isinstance(uri, str) or not uri.startswith('at://'):
+        return False
+    if len(uri.encode('utf-8', errors='replace')) > MAX_PARENT_URI_BYTES:
         return False
     parts = uri[5:].split('/')
     return len(parts) == 3 and all(parts)

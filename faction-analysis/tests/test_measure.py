@@ -489,10 +489,32 @@ def test_pull_caches_the_same_statement_for_the_same_host(tmp_path: Path, capsys
     assert 'from host' in capsys.readouterr().err
 
 
-def test_pull_needs_the_host_of_a_cached_answer(tmp_path: Path) -> None:
+@pytest.mark.parametrize('host', [None, ''])
+def test_pull_needs_the_host_of_a_cached_answer(tmp_path: Path, host: str | None) -> None:
     statement = rules.MeasuredStatement('follows_sample', 'SELECT 1 LIMIT 1', rules.BINARY, 32, 2)
     with pytest.raises(ValueError, match='host'):
-        measure.pull(FakeRunner(), statement, tmp_path)
+        measure.pull(FakeRunner(), statement, tmp_path, host=host)
+
+
+@pytest.mark.parametrize('host', ['/tmp/fa-cache-escape', '../../escaped', '.', '..'])
+def test_pull_keeps_the_cache_inside_its_directory(tmp_path: Path, host: str) -> None:
+    statement = rules.MeasuredStatement('follows_sample', 'SELECT 1 LIMIT 1', rules.BINARY, 32, 2)
+    cache_dir = tmp_path / 'raw'
+
+    measure.pull(FakeRunner(), statement, cache_dir, host=host)
+
+    written = list(cache_dir.rglob('*.bin'))
+    assert len(written) == 1
+    assert written[0].resolve().is_relative_to(cache_dir.resolve())
+    assert not (tmp_path / 'escaped').exists()
+
+
+def test_cache_host_dir_is_safe_and_tells_hosts_apart() -> None:
+    for host in ('sys/2', 'sys_2', '../../x', '.'):
+        name = measure.cache_host_dir(host)
+        assert '/' not in name and not name.startswith('.')
+    assert measure.cache_host_dir('sys/2') != measure.cache_host_dir('sys_2')
+    assert measure.cache_host_dir('sys2') == measure.cache_host_dir('sys2')
 
 
 def test_pull_does_not_reuse_same_name_for_another_statement_or_host(

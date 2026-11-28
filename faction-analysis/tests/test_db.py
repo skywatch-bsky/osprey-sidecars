@@ -157,7 +157,7 @@ def test_repository_settings_allow_the_largest_literal_query() -> None:
     assert isinstance(settings, dict)
     assert settings['max_query_size'] == db_module.MAX_QUERY_SIZE
     assert db_module.MAX_QUERY_SIZE > db_module.HASH_CHUNK * 32
-    assert db_module.MAX_QUERY_SIZE > db_module.URI_CHUNK * (2 * queries.MAX_PARENT_URI_LENGTH + 8)
+    assert db_module.MAX_QUERY_SIZE > db_module.URI_CHUNK * (2 * queries.MAX_PARENT_URI_BYTES + 8)
 
 
 def test_stream_follow_creates_yields_typed_blocks() -> None:
