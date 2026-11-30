@@ -1,9 +1,10 @@
 # pattern: Functional Core
 from datetime import date, datetime
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
+from quote_overdispersion.config import ClickHouseConfig
 from quote_overdispersion.db import AggregatedRow, QuoteOverdispersionDb, ScoredResult
 
 
@@ -459,6 +460,21 @@ class TestInsertColumnList:
 
 
 class TestQuoteOverdispersionDb:
+    def test_client_created_without_response_compression(self) -> None:
+        """clickhouse-connect 1.13 can corrupt large multi-chunk zstd responses from ClickHouse 24.1.
+        The Native parser raises UnicodeDecodeError on garbage bytes. Both run on a Docker bridge, so
+        uncompressed responses have negligible network cost."""
+        config = ClickHouseConfig(
+            host='localhost',
+            port=8123,
+            user='default',
+            password='clickhouse',
+            database='default',
+        )
+        with patch('quote_overdispersion.db.clickhouse_connect.get_client') as mock_get_client:
+            QuoteOverdispersionDb(config)
+        assert mock_get_client.call_args.kwargs.get('compress') is False
+
     def test_fetch_coerces_date_to_datetime(self) -> None:
         """ClickHouse toDate() returns datetime.date; bucket_start must be datetime."""
         mock_client = MagicMock()

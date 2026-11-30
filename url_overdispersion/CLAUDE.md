@@ -1,6 +1,6 @@
 # URL Overdispersion Sidecar
 
-Last verified: 2026-11-28
+Last verified: 2026-11-29
 
 ## Purpose
 
@@ -16,6 +16,7 @@ Functional Core / Imperative Shell:
 - `queries.py` — SQL query generation for dense, zero-filled baselines with rolling medians and variances (Core)
 - `analyzer.py` — two-pass scoring with per-signal BH-FDR control and baseline selection (Core)
 - `db.py` — ClickHouse client wrapper with row fetch and result insert (Shell)
+  - Creates the ClickHouse client with `compress=False` to avoid response-decompression corruption with clickhouse-connect 1.13 / ClickHouse server 24.1.
 - `main.py` — polling loop, signal handling (Shell)
 
 ## Contract

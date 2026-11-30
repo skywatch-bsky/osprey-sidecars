@@ -1,6 +1,6 @@
 # URL Co-Sharing Graph Sidecar
 
-Last verified: 2026-11-28
+Last verified: 2026-11-29
 
 ## Purpose
 
@@ -18,6 +18,7 @@ Functional Core / Imperative Shell:
 - `analyzer.py` — Leiden CPM clustering on core with similarity weights, Jaccard evolution tracking (Core)
 - `calibrate.py` — density-surface dump for offline tuning (Shell)
 - `db.py` — ClickHouse client wrapper (Shell)
+  - Creates the ClickHouse client with `compress=False` to avoid response-decompression corruption with clickhouse-connect 1.13 / ClickHouse server 24.1.
 - `main.py` — polling loop, signal handling, orchestration (Shell); per-cycle exclusions hot reload
 - `telemetry.py` — OpenTelemetry setup, no-op-safe handles, low-cardinality span/metric helpers (Shell)
 

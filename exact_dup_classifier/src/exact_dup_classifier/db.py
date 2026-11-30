@@ -58,6 +58,12 @@ class ExactDupDb:
                 username=config.user,
                 password=config.password,
                 database=config.database,
+                # clickhouse-connect 1.13 can corrupt large multi-chunk zstd
+                # responses from ClickHouse 24.1 during decompression. The Native
+                # parser then raises UnicodeDecodeError on garbage bytes. Both
+                # run on a Docker bridge, so uncompressed responses have
+                # negligible network cost.
+                compress=False,
             )
         )
 

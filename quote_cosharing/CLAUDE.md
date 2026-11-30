@@ -1,6 +1,6 @@
 # Quote Post Co-Sharing Graph Sidecar
 
-Last verified: 2026-11-28
+Last verified: 2026-11-29
 
 ## Purpose
 
@@ -13,6 +13,7 @@ Functional Core / Imperative Shell:
 - `queries.py` — SQL query generation (Core)
 - `analyzer.py` — graph construction, Leiden clustering, per-cluster metrics, Jaccard evolution tracking (Core)
 - `db.py` — ClickHouse client wrapper (Shell)
+  - Creates the ClickHouse client with `compress=False` to avoid response-decompression corruption with clickhouse-connect 1.13 / ClickHouse server 24.1.
 - `main.py` — polling loop, signal handling (Shell)
 
 ## Weighting Scheme

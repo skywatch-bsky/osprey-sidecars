@@ -53,6 +53,25 @@ class TestMemberTimestamp:
 
 class TestCosharingDb:
     @patch('url_cosharing.db.clickhouse_connect.get_client')
+    def test_client_created_without_response_compression(self, mock_get_client) -> None:
+        """clickhouse-connect 1.13 can corrupt large multi-chunk zstd responses from ClickHouse 24.1.
+        The Native parser raises UnicodeDecodeError on garbage bytes. Both run on a Docker bridge, so
+        uncompressed responses have negligible network cost."""
+        config = ClickHouseConfig(
+            host='localhost',
+            port=8123,
+            user='default',
+            password='clickhouse',
+            database='default',
+        )
+        mock_get_client.return_value = Mock()
+
+        CosharingDb(config)
+
+        call_kwargs = mock_get_client.call_args.kwargs
+        assert call_kwargs.get('compress') is False
+
+    @patch('url_cosharing.db.clickhouse_connect.get_client')
     def test_fetch_historical_membership_maps_columns_correctly(self, mock_get_client) -> None:
         config = ClickHouseConfig(
             host='localhost',

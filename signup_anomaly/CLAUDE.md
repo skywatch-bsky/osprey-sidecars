@@ -1,6 +1,6 @@
 # Signup Anomaly Detector
 
-Last verified: 2026-11-28
+Last verified: 2026-11-29
 
 ## Purpose
 Standalone sidecar that detects anomalous PDS signup patterns using negative binomial (NB) statistics with Poisson fallback, employing Benjamini–Hochberg false-discovery-rate control per cycle and granularity. Runs independently of the Osprey rules engine -- not a uv workspace member.
@@ -14,6 +14,7 @@ Standalone sidecar that detects anomalous PDS signup patterns using negative bin
 Functional Core / Imperative Shell:
 - `config.py`, `queries.py`, `counts.py`, `fdr.py`, `analyzer.py` -- pure functions, no I/O
 - `db.py`, `main.py` -- I/O shell (ClickHouse client, signal handling, sleep loop)
+  - Creates the ClickHouse client with `compress=False` to avoid response-decompression corruption with clickhouse-connect 1.13 / ClickHouse server 24.1.
 
 **Baseline computation** (`queries.py`): densified daily and hourly window queries generate rolling median (expected count), rolling mean and variance for dispersion-factor computation, and population-level medians (fallback).
 

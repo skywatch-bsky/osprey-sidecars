@@ -47,12 +47,17 @@ class QuoteCosharingDbLike(Protocol):
 
 class QuoteCosharingDb:
     def __init__(self, config: ClickHouseConfig):
+        # clickhouse-connect 1.13 can corrupt large multi-chunk zstd responses from
+        # ClickHouse 24.1 during decompression. The Native parser then raises
+        # UnicodeDecodeError on garbage bytes. Both run on a Docker bridge, so
+        # uncompressed responses have negligible network cost.
         self._client = clickhouse_connect.get_client(
             host=config.host,
             port=config.port,
             username=config.user,
             password=config.password,
             database=config.database,
+            compress=False,
         )
 
     def fetch_pairs(self, query: str) -> list[PairRow]:

@@ -1,5 +1,6 @@
 from dataclasses import astuple
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from exact_dup_classifier.config import ClickHouseConfig
 from exact_dup_classifier.db import DDL, DecisionRow, ExactDupDb
@@ -70,3 +71,12 @@ def test_fetch_and_watermark(episode, citations) -> None:
     client.rows = [astuple(c) for c in citations]
     assert db.citations(episode, 3) == citations
     assert client.calls[-1][1]['parameters']['text'] == episode.text
+
+
+def test_client_created_without_response_compression() -> None:
+    """clickhouse-connect 1.13 can corrupt large multi-chunk zstd responses from ClickHouse 24.1.
+    The Native parser raises UnicodeDecodeError on garbage bytes. Both run on a Docker bridge, so
+    uncompressed responses have negligible network cost."""
+    with patch('exact_dup_classifier.db.clickhouse_connect.get_client') as mock_get_client:
+        ExactDupDb(ClickHouseConfig())
+    assert mock_get_client.call_args.kwargs.get('compress') is False

@@ -1,9 +1,10 @@
 # pattern: Functional Core
 from datetime import datetime
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
+from signup_anomaly.config import ClickHouseConfig
 from signup_anomaly.db import AggregatedRow, ScoredResult, SignupAnomalyDb
 
 
@@ -326,6 +327,23 @@ class TestInsertColumnList:
         assert row_data[2] == 'example.com'  # pds_host
         assert row_data[6] == 0.001  # p_value
         assert row_data[7] == 0.005  # q_value
+
+
+class TestSignupAnomalyDb:
+    def test_client_created_without_response_compression(self) -> None:
+        """clickhouse-connect 1.13 can corrupt large multi-chunk zstd responses from ClickHouse 24.1.
+        The Native parser raises UnicodeDecodeError on garbage bytes. Both run on a Docker bridge, so
+        uncompressed responses have negligible network cost."""
+        config = ClickHouseConfig(
+            host='localhost',
+            port=8123,
+            user='default',
+            password='clickhouse',
+            database='default',
+        )
+        with patch('signup_anomaly.db.clickhouse_connect.get_client') as mock_get_client:
+            SignupAnomalyDb(config)
+        assert mock_get_client.call_args.kwargs.get('compress') is False
 
 
 class TestFetchAggregatedRows:
