@@ -1,6 +1,7 @@
 # pattern: Imperative Shell
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import clickhouse_connect
@@ -36,7 +37,7 @@ class DecisionRow:
 
 
 class ExactDupDbLike(Protocol):
-    """DB surface consumed by main.run_cycle; unit tests substitute in-memory fakes."""
+    """Database interface for episode discovery and decision storage."""
 
     def watermark(self) -> datetime | None: ...
 
@@ -45,6 +46,29 @@ class ExactDupDbLike(Protocol):
     def citations(self, episode: Episode, limit: int) -> tuple[Citation, ...]: ...
 
     def insert_decision(self, row: DecisionRow) -> None: ...
+
+
+def _as_aware_utc(value: datetime) -> datetime:
+    """Convert a ClickHouse datetime to timezone-aware UTC."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _episode_from_row(row: Sequence[Any]) -> Episode:
+    """Build an Episode with timezone-aware UTC datetimes."""
+    user_did, handle, text, episode_rows, first_seen, last_seen, uri_count, account_created_at, *counts = row
+    return Episode(
+        user_did,
+        handle,
+        text,
+        episode_rows,
+        _as_aware_utc(first_seen),
+        _as_aware_utc(last_seen),
+        uri_count,
+        _as_aware_utc(account_created_at) if account_created_at is not None else None,
+        *counts,
+    )
 
 
 class ExactDupDb:
@@ -58,11 +82,6 @@ class ExactDupDb:
                 username=config.user,
                 password=config.password,
                 database=config.database,
-                # clickhouse-connect 1.13 can corrupt large multi-chunk zstd
-                # responses from ClickHouse 24.1 during decompression. The Native
-                # parser then raises UnicodeDecodeError on garbage bytes. Both
-                # run on a Docker bridge, so uncompressed responses have
-                # negligible network cost.
                 compress=False,
             )
         )
@@ -72,13 +91,14 @@ class ExactDupDb:
 
     def watermark(self) -> datetime | None:
         result = self._client.query(f'SELECT maxOrNull(first_seen) FROM {TABLE}')
-        return result.result_rows[0][0]
+        value = result.result_rows[0][0]
+        return _as_aware_utc(value) if value is not None else None
 
     def discover(self, watermark: datetime, limit: int) -> list[Episode]:
         result = self._client.query(
             episode_query(watermark, limit), parameters={'watermark': watermark}, settings={'max_execution_time': 120}
         )
-        return [Episode(*row) for row in result.result_rows]
+        return [_episode_from_row(row) for row in result.result_rows]
 
     def citations(self, episode: Episode, limit: int) -> tuple[Citation, ...]:
         result = self._client.query(
@@ -95,6 +115,8 @@ class ExactDupDb:
 
     def insert_decision(self, row: DecisionRow) -> None:
         values = asdict(row)
+        values['ts'] = _as_aware_utc(values['ts'])
+        values['first_seen'] = _as_aware_utc(values['first_seen'])
         self._client.insert(table=TABLE, data=[list(values.values())], column_names=list(values))
 
     def close(self) -> None:
