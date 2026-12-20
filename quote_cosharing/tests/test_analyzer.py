@@ -667,6 +667,34 @@ class TestClusterGraph:
         assert len(result.sample_dids) <= 10
         assert result.sample_dids == sorted(result.sample_dids)
 
+    def test_cluster_result_sample_uris_sorted_prefix(self, base_date: date) -> None:
+        nodes = [f'did:{i}' for i in range(6)]
+        uris = [f'at://did:plc:author/app.bsky.feed.post/{i}' for i in range(15)]
+        pairs = []
+        uri_index = 0
+        for i in range(len(nodes)):
+            for j in range(i + 1, len(nodes)):
+                pairs.append(
+                    PairRow(
+                        date=base_date,
+                        account_a=nodes[i],
+                        account_b=nodes[j],
+                        weight=2,
+                        newman_weight=1.0,
+                        shared_uris=[uris[uri_index]],
+                    )
+                )
+                uri_index += 1
+
+        graph = build_graph(pairs, min_edge_weight=1)
+        results = cluster_graph(graph, resolution=0.05, min_cluster_size=3)
+
+        assert len(results) == 1
+        result = results[0]
+        assert result.unique_uris == 15
+        assert len(result.sample_uris) == 10
+        assert result.sample_uris == sorted(uris)[:10]
+
     def test_cluster_graph_newman_weights_prevent_merge(self, base_date: date) -> None:
         """Test that Newman weights prevent merging of clusters across weak bridges.
 
