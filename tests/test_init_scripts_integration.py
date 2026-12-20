@@ -109,6 +109,9 @@ def _connect():
         username=os.environ.get('SIDECAR_INIT_INTEGRATION_CH_USER', 'default'),
         password=os.environ.get('SIDECAR_INIT_INTEGRATION_CH_PASSWORD', ''),
         database='default',
+        # Each command() is a separate HTTP request, so the in-file SET does
+        # not carry over; set the refreshable-MV flag per request instead.
+        settings={'allow_experimental_refreshable_materialized_view': 1},
         connect_timeout=REFRESH_WAIT_SECONDS,
         send_receive_timeout=REFRESH_WAIT_SECONDS,
     )

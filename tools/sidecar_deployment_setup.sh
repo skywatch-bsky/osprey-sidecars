@@ -2,7 +2,7 @@
 # Wire this sidecar repository into an Osprey deployment checkout (gh #18).
 #
 # Registers this repository as a git submodule of the deployment, copies its
-# ClickHouse init scripts (02-07) into the deployment's clickhouse-init/
+# ClickHouse init scripts into the deployment's clickhouse-init/
 # directory, and prints the remaining manual steps. It never edits Compose
 # files and never resets an initialized submodule checkout to the recorded
 # gitlink, so an upgrade the operator checked out (git submodule update
@@ -80,6 +80,12 @@ git rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
     { echo "error: $deployment/clickhouse-init/01-init.sql not found — the engine's init scripts are missing" >&2; exit 1; }
 
 # 2. Register or update the submodule, preserving any operator-set checkout.
+registered_url="$(git config --file .gitmodules --get "submodule.${sidecars_path}.url" 2>/dev/null || true)"
+if [[ -n "$registered_url" && "$registered_url" != "$submodule_url" ]]; then
+    echo "WARNING: the registered submodule URL ($registered_url) differs from" >&2
+    echo "         --submodule-url ($submodule_url); the registered URL stays in use." >&2
+    echo "         To switch, run: git submodule set-url $sidecars_path $submodule_url" >&2
+fi
 sub_status="$(git submodule status -- "$sidecars_path" 2>/dev/null || true)"
 if [[ -z "$sub_status" ]]; then
     echo "Registering the sidecars submodule at $sidecars_path ($submodule_url)"
@@ -93,12 +99,14 @@ fi
 sidecars_head="$(git -C "$sidecars_path" rev-parse --short HEAD)"
 echo "Sidecars submodule is checked out at $sidecars_head"
 
-# 3. Copy the sidecar init scripts into the deployment.
+# 3. Copy the sidecar init scripts into the deployment. The submodule source
+# directory defines the managed set (the engine's 01-init.sql lives only in
+# the deployment checkout and is never touched), so a script added to the
+# submodule later is picked up automatically.
 src_dir="$sidecars_path/clickhouse-init"
 dest_dir="clickhouse-init"
-shopt -u nullglob
-src_scripts=("$src_dir"/0[2-7]-*.sql)
 shopt -s nullglob
+src_scripts=("$src_dir"/*.sql)
 if [[ ${#src_scripts[@]} -eq 0 ]]; then
     echo "error: no init scripts found in $src_dir — is the submodule checked out?" >&2
     exit 1
@@ -127,9 +135,12 @@ done
 
 # Warn on destination scripts the submodule no longer ships (renamed or
 # removed upstream): they would keep running in the deployment init loop.
-for dest in "$dest_dir"/0[2-7]-*.sql; do
+for dest in "$dest_dir"/*.sql; do
     [[ -e "$dest" ]] || continue
     name="$(basename "$dest")"
+    if [[ "$name" == "01-init.sql" ]]; then
+        continue  # the engine's own script, owned by the deployment
+    fi
     if [[ ! -e "$src_dir/$name" ]]; then
         echo "WARNING: $name exists in $dest_dir but no longer exists in the sidecars submodule" >&2
         echo "         (renamed or removed upstream). Remove it manually if it is obsolete." >&2
