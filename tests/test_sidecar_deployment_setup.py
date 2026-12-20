@@ -65,17 +65,16 @@ def _override_yaml_block() -> str:
 
 
 def _override_shell_command() -> str:
-    """The documented init-loop shell, exactly as Compose would run it after
-    interpolation (block-scalar dedent, then Compose's ``$$`` -> ``$``)."""
+    """The documented init-loop shell, as Compose would run it after
+    interpolation (block-scalar dedent, then Compose's ``$$`` -> ``$``).
+
+    Only parsing happens here; whether the loop actually fails fast is proven
+    behaviorally by test_fail_fast_override_stops_on_first_failure."""
     lines = _override_yaml_block().splitlines()
     start = next(i for i, line in enumerate(lines) if line.strip() == '- |')
     body = [line for line in lines[start + 1:] if line.strip()]
     indent = len(body[0]) - len(body[0].lstrip())
-    script = '\n'.join(line[indent:] for line in body)
-    script = script.replace('$$', '$')
-    assert script.startswith('set -e'), 'the documented loop must enable shell error exit'
-    assert '|| exit 1' in script, 'the documented loop must exit nonzero on the first failing script'
-    return script
+    return '\n'.join(line[indent:] for line in body).replace('$$', '$')
 
 
 # --------------------------------------------------------------------------
@@ -208,6 +207,38 @@ def test_setup_script_fails_cleanly_when_source_has_no_scripts(tmp_path: pathlib
     result = _run_setup(dep, url)
     assert result.returncode != 0, 'an empty source must abort instead of copying garbage'
     assert 'no init scripts found' in result.stderr, result.stderr
+
+
+def test_setup_script_skips_engine_script_in_submodule_source(tmp_path: pathlib.Path) -> None:
+    """If the sidecars repo ever shipped its own 01-init.sql, the setup script
+    must not overwrite the deployment's engine-owned copy."""
+    dep, url = _make_sandbox(tmp_path)
+    assert _run_setup(dep, url).returncode == 0
+
+    engine_copy = dep / 'clickhouse-init' / '01-init.sql'
+    original = engine_copy.read_bytes()
+    submodule_source = dep / 'sidecars' / 'clickhouse-init' / '01-init.sql'
+    submodule_source.write_text('-- a submodule-side engine script that must never win\n', encoding='utf-8')
+
+    result = _run_setup(dep, url)
+    assert result.returncode == 0, result.stderr
+    assert engine_copy.read_bytes() == original, 'the deployment-owned engine script was overwritten'
+    assert 'skipping' in result.stdout and '01-init.sql' in result.stdout
+
+
+def test_setup_script_warns_on_submodule_url_mismatch(tmp_path: pathlib.Path) -> None:
+    dep, url = _make_sandbox(tmp_path)
+    assert _run_setup(dep, url).returncode == 0
+
+    result = _run_setup(dep, 'file:///some/other/mirror.git')
+    assert result.returncode == 0, result.stderr
+    assert 'WARNING' in result.stderr
+    assert 'file:///some/other/mirror.git' in result.stderr
+    assert 'git submodule set-url' in result.stderr
+    # A trailing slash is the same URL; no warning expected.
+    rerun = _run_setup(dep, url + '/')
+    assert rerun.returncode == 0, rerun.stderr
+    assert 'WARNING' not in rerun.stderr
 
 
 def test_setup_script_flags_drift_and_restores_source(tmp_path: pathlib.Path) -> None:

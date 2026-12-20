@@ -77,8 +77,8 @@ TTL run_date + INTERVAL 7 DAY DELETE;
 -- guard yesterday() NOT IN (SELECT ... date ...) makes a same-day re-refresh
 -- a no-op instead of doubling the day's rows. APPEND and SYSTEM WAIT VIEW
 -- require ClickHouse 24.9+; the deployment engine pins 26.8, where this
--- file was verified end-to-end (26.8.71). Refreshable materialized views
--- remain experimental behind the SET above.
+-- file was verified end-to-end (26.8.71). The SET above keeps the
+-- refreshable-MV feature flag set for 24.9-era servers that still gate it.
 -- The view populates quote_cosharing_pairs with daily pair data
 -- Pair generation logic:
 --   1. For each quoted URI on yesterday, collect distinct accounts that quoted it

@@ -5,12 +5,13 @@ Run from the repo root (no root pyproject needed):
     uv run --with pytest pytest tests/test_repo_contracts.py
 
 Standard library plus pytest only. These checks turn the migration's
-inspection-style criteria into regression-sensitive tests; free-threaded
-verdicts are imported from tests/ft_results.json (written by the Phase 7
-harness, never asserted here).
+inspection-style criteria into regression-sensitive tests. Documentation
+content is not under test: tests/ft_results.json (written by the Phase 7
+harness) is validated as a data file — schema only, never prose.
 """
 
 import ast
+import datetime
 import json
 import pathlib
 import subprocess
@@ -166,10 +167,14 @@ def test_free_threading_results_schema() -> None:
     assert set(results) == set(SIDECARS), 'ft_results.json must cover exactly the seven sidecars'
     for sidecar, entry in results.items():
         classification = entry['classification']
+        assert isinstance(classification, str), sidecar
         assert classification in {'VERIFIED', 'BLOCKED-DEPENDENCY', 'BLOCKED-RUNTIME', 'UNVERIFIED'}, sidecar
-        assert entry['checked_on'], sidecar
+        checked_on = entry['checked_on']
+        assert isinstance(checked_on, str) and checked_on, sidecar
+        datetime.date.fromisoformat(checked_on)  # raises on a non-ISO value
         if classification != 'VERIFIED':
-            assert entry['stage'] and entry['reason'], sidecar
+            assert isinstance(entry['stage'], str) and entry['stage'], sidecar
+            assert isinstance(entry['reason'], str) and entry['reason'], sidecar
 
 
 def test_dockerfile_contract() -> None:
