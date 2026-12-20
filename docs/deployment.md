@@ -1,6 +1,6 @@
 # Deploying the sidecars into an Osprey deployment
 
-The public [osprey-atproto](https://github.com/skywatch-bsky/skywatch-osprey) deployment ships only its own ClickHouse init script (`clickhouse-init/01-init.sql`, which creates the three base columns of `osprey_execution_results`). The sidecars' output tables, and the two daily pair-generation materialized views used by `url_cosharing` and `quote_cosharing`, are owned by this repository (`clickhouse-init/02`–`07`). This page walks through wiring this repository into a running Osprey deployment as a git submodule, copying the SQL into the deployment's init directory, and verifying the result.
+The public [osprey-atproto](https://github.com/skywatch-bsky/osprey-atproto) deployment ships only its own ClickHouse init script (`clickhouse-init/01-init.sql`, which creates the three base columns of `osprey_execution_results`). The sidecars' output tables, and the two daily pair-generation materialized views used by `url_cosharing` and `quote_cosharing`, are owned by this repository (`clickhouse-init/02`–`07`). This page walks through wiring this repository into a running Osprey deployment as a git submodule, copying the SQL into the deployment's init directory, and verifying the result.
 
 Before you start, make sure you have:
 
@@ -20,7 +20,7 @@ The script:
 
 1. Validates that the target directory is an Osprey checkout (`docker-compose.yaml` and `clickhouse-init/01-init.sql` present) and aborts otherwise.
 2. Registers this repository as a git submodule at `./sidecars` (mirroring how the SkyWatch deployment vendors the sidecars). If the submodule already exists, its checked-out commit is left exactly as you set it — the script never resets it to the recorded gitlink.
-3. Copies `sidecars/clickhouse-init/0[2-7]-*.sql` into the deployment's `clickhouse-init/` directory. Identical files are skipped; changed files are overwritten after a printed diff summary (the submodule is the source of truth); files that no longer exist in the submodule produce a loud warning.
+3. Copies the sidecar init scripts from `sidecars/clickhouse-init/` into the deployment's `clickhouse-init/` directory (today `02`–`07`; the submodule source directory defines the set, and the deployment's own `01-init.sql` is never touched). Identical files are skipped; changed files are overwritten after a printed diff summary (the submodule is the source of truth); files that no longer exist in the submodule produce a loud warning.
 4. Prints the remaining manual steps.
 
 Options: `--submodule-url URL` (default: the public GitHub repository) and `--sidecars-path PATH` (default: `sidecars`). Run the script from anywhere; the first argument is the deployment checkout path (default: the current directory).

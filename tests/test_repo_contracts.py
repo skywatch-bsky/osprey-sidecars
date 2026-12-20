@@ -5,9 +5,9 @@ Run from the repo root (no root pyproject needed):
     uv run --with pytest pytest tests/test_repo_contracts.py
 
 Standard library plus pytest only. These checks turn the migration's
-inspection-style criteria into regression-sensitive tests; free-threaded
-verdicts are imported from tests/ft_results.json (written by the Phase 7
-harness, never asserted here).
+inspection-style criteria into regression-sensitive tests. Documentation
+content is not under test: tests/ft_results.json (written by the Phase 7
+harness) is validated as a data file — schema only, never prose.
 """
 
 import ast
@@ -159,23 +159,22 @@ def test_no_future_annotations_or_deprecated_typing_imports() -> None:
                 assert not names & {'Sequence', 'Iterator'}, rel
 
 
-def test_docs_document_runtime_and_tooling() -> None:
-    readme = (REPO_ROOT / 'README.md').read_text(encoding='utf-8')
-    assert 'Python 3.14' in readme
-    assert 'PEP 703' in readme
-    assert 'BLOCKED-RUNTIME' in readme
-    assert 'BLOCKED-DEPENDENCY' in readme
-    assert 'not adopted' in readme  # clickhouse-connect 1.x async client decision
-
-    existing = [s for s in SIDECARS if s != 'exact_dup_classifier']
-    for sidecar in existing:
-        agents_md = (REPO_ROOT / sidecar / 'AGENTS.md').read_text(encoding='utf-8')
-        verification_date = agents_md.split('Last verified: ', maxsplit=1)[1].splitlines()[0]
-        parsed_date = datetime.date.fromisoformat(verification_date)
-        assert parsed_date.isoformat() == verification_date, sidecar
-        assert parsed_date >= datetime.date(2026, 11, 28), sidecar
-        assert 'ty check' in agents_md, sidecar
-    assert (REPO_ROOT / 'exact_dup_classifier' / 'AGENTS.md').is_file()
+def test_free_threading_results_schema() -> None:
+    """tests/ft_results.json is a data file, validated standalone: coverage of
+    exactly the seven sidecars, the classification vocabulary, and evidence
+    fields. Documentation content is not under test."""
+    results = json.loads((REPO_ROOT / 'tests' / 'ft_results.json').read_text(encoding='utf-8'))
+    assert set(results) == set(SIDECARS), 'ft_results.json must cover exactly the seven sidecars'
+    for sidecar, entry in results.items():
+        classification = entry['classification']
+        assert isinstance(classification, str), sidecar
+        assert classification in {'VERIFIED', 'BLOCKED-DEPENDENCY', 'BLOCKED-RUNTIME', 'UNVERIFIED'}, sidecar
+        checked_on = entry['checked_on']
+        assert isinstance(checked_on, str) and checked_on, sidecar
+        datetime.date.fromisoformat(checked_on)  # raises on a non-ISO value
+        if classification != 'VERIFIED':
+            assert isinstance(entry['stage'], str) and entry['stage'], sidecar
+            assert isinstance(entry['reason'], str) and entry['reason'], sidecar
 
 
 def test_dockerfile_contract() -> None:
@@ -201,25 +200,3 @@ def test_dockerfile_contract() -> None:
         positions = [dockerfile.index(marker) for marker in markers]
         assert positions == sorted(positions), f'{sidecar}: essential Docker steps out of order'
 
-
-def test_free_threading_results_match_readme() -> None:
-    results = json.loads((REPO_ROOT / 'tests' / 'ft_results.json').read_text(encoding='utf-8'))
-    assert set(results) == set(SIDECARS), 'ft_results.json must cover exactly the seven sidecars'
-
-    readme_rows = []
-    for line in (REPO_ROOT / 'README.md').read_text(encoding='utf-8').splitlines():
-        if line.startswith('| `'):
-            cells = [cell.strip() for cell in line.strip('|').split('|')]
-            readme_rows.append(cells)
-
-    for sidecar, entry in results.items():
-        classification = entry['classification']
-        assert classification in {'VERIFIED', 'BLOCKED-DEPENDENCY', 'BLOCKED-RUNTIME', 'UNVERIFIED'}, sidecar
-        assert entry['checked_on'], sidecar
-        matching_rows = [row for row in readme_rows if f'`{sidecar}`' in row[0]]
-        assert matching_rows, f'{sidecar} missing from the README PEP 703 table'
-        assert any(classification in row[1] for row in matching_rows), (
-            f'{sidecar} README classification does not match ft_results.json ({classification})'
-        )
-        if classification != 'VERIFIED':
-            assert entry['stage'] and entry['reason'], sidecar

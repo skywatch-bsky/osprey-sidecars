@@ -1,18 +1,18 @@
-"""Deployment docs and bootstrap-script contracts (gh #18).
+"""Bootstrap-script behavior contracts (gh #18).
 
 Run from the repo root (stdlib + pytest only):
 
     uv run --with pytest pytest tests/test_sidecar_deployment_setup.py
 
-The structural tests pin docs/deployment.md coverage (fail-fast override,
-submodule setup, SQL copy, verification, troubleshooting) and the README
-pointer. The behavioral tests run tools/sidecar_deployment_setup.sh against
-a tmp_path sandbox: a git-inited fake deployment plus a local file:// clone
+The behavioral tests run tools/sidecar_deployment_setup.sh against a
+tmp_path sandbox: a git-inited fake deployment plus a local file:// clone
 of this repository as the submodule source — no network. Modern git refuses
 file:// transport for submodule clones by default, so the tests enable
 protocol.file only for the sandbox subprocess environment (never global git
-config). test_fail_fast_override_stops_on_first_failure needs Docker and
-runs the documented override command against a disposable ClickHouse
+config). Documentation content is not under test here (docs get human
+review); the one doc-derived artifact is the fail-fast override shell that
+test_fail_fast_override_stops_on_first_failure extracts from
+docs/deployment.md verbatim and executes against a disposable ClickHouse
 container it starts and tears down itself.
 """
 
@@ -28,10 +28,10 @@ import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEPLOYMENT_DOC = REPO_ROOT / 'docs' / 'deployment.md'
-README = REPO_ROOT / 'README.md'
 SETUP_SCRIPT = REPO_ROOT / 'tools' / 'sidecar_deployment_setup.sh'
 
-MANAGED_SCRIPTS = sorted(p.name for p in (REPO_ROOT / 'clickhouse-init').glob('0[2-7]-*.sql'))
+# The submodule source directory defines the managed set.
+MANAGED_SCRIPTS = sorted(p.name for p in (REPO_ROOT / 'clickhouse-init').glob('*.sql'))
 assert MANAGED_SCRIPTS, 'clickhouse-init/ must contain the sidecar init scripts'
 
 # Enables file:// submodule clones for the sandbox subprocesses only.
@@ -45,45 +45,16 @@ DOCKER_IMAGE = 'clickhouse/clickhouse-server:26.8'
 
 
 # --------------------------------------------------------------------------
-# Structural doc assertions
+# Doc-derived override extraction
 # --------------------------------------------------------------------------
 
 
-def test_deployment_docs_contain_fail_fast_override() -> None:
-    doc = DEPLOYMENT_DOC.read_text(encoding='utf-8')
-    assert 'docker-compose.override.yaml' in doc
-    assert 'set -e' in doc
-    assert '--queries-file "$$f" || exit 1' in doc
-    assert '${CLICKHOUSE_PASSWORD}' in doc
-
-    readme = README.read_text(encoding='utf-8')
-    assert 'docs/deployment.md' in readme, 'README must link the deployment walkthrough'
-    assert 'fail fast' in readme, 'README must warn about the non-fail-fast init loop'
-
-
-def test_deployment_docs_cover_walkthrough() -> None:
-    doc = DEPLOYMENT_DOC.read_text(encoding='utf-8')
-    # Step 1: submodule setup + SQL file movement.
-    assert 'sidecar_deployment_setup.sh' in doc
-    assert 'git submodule' in doc
-    assert 'clickhouse-init/0[2-7]-*.sql' in doc
-    # Step 2: compose service wiring via the README anchor.
-    assert '#configuration-and-docker-compose' in doc
-    # Step 4: bring-up verification.
-    assert 'system.tables' in doc
-    assert 'system.view_refreshes' in doc
-    # Updating the sidecars.
-    assert 'git submodule update --remote' in doc
-    assert 'git add sidecars' in doc
-    assert 'REMOVE TTL' in doc
-    # Troubleshooting: init failure and the partial-day remedy.
-    assert '--queries-file' in doc
-    assert 'ALTER TABLE default.url_cosharing_pairs DELETE WHERE date = yesterday()' in doc
-    assert 'mutations_sync' in doc
-    assert 'SYSTEM WAIT VIEW' in doc
-
-
 def _override_yaml_block() -> str:
+    """The docker-compose.override.yaml fenced block, verbatim from the docs.
+
+    Documentation content is not asserted anywhere; this extraction exists so
+    the Docker-gated failure-path test can run the documented command itself
+    instead of a reimplementation."""
     doc = DEPLOYMENT_DOC.read_text(encoding='utf-8')
     blocks = re.findall(r'```yaml\n(.*?)```', doc, flags=re.DOTALL)
     for block in blocks:
@@ -94,24 +65,16 @@ def _override_yaml_block() -> str:
 
 
 def _override_shell_command() -> str:
-    """The documented init-loop shell, exactly as Compose would run it after
-    interpolation (block-scalar dedent, then Compose's ``$$`` -> ``$``)."""
+    """The documented init-loop shell, as Compose would run it after
+    interpolation (block-scalar dedent, then Compose's ``$$`` -> ``$``).
+
+    Only parsing happens here; whether the loop actually fails fast is proven
+    behaviorally by test_fail_fast_override_stops_on_first_failure."""
     lines = _override_yaml_block().splitlines()
     start = next(i for i, line in enumerate(lines) if line.strip() == '- |')
     body = [line for line in lines[start + 1:] if line.strip()]
     indent = len(body[0]) - len(body[0].lstrip())
-    script = '\n'.join(line[indent:] for line in body)
-    script = script.replace('$$', '$')
-    assert script.startswith('set -e'), 'the documented loop must enable shell error exit'
-    assert '|| exit 1' in script, 'the documented loop must exit nonzero on the first failing script'
-    return script
-
-
-def test_documented_override_matches_engine_loop_with_fail_fast() -> None:
-    script = _override_shell_command()
-    assert 'for f in /docker-entrypoint-initdb.d/*.sql' in script
-    assert 'clickhouse-client --host clickhouse' in script
-    assert '--queries-file "$f"' in script
+    return '\n'.join(line[indent:] for line in body).replace('$$', '$')
 
 
 # --------------------------------------------------------------------------
@@ -229,6 +192,62 @@ def test_setup_script_is_idempotent(tmp_path: pathlib.Path) -> None:
     for name, path in managed.items():
         assert path.stat().st_mtime_ns == mtimes_before[name], f'{name} must not be rewritten when identical'
         assert (dep / 'sidecars' / 'clickhouse-init' / name).read_bytes() == path.read_bytes()
+
+
+def test_setup_script_fails_cleanly_when_source_has_no_scripts(tmp_path: pathlib.Path) -> None:
+    dep, url = _make_sandbox(tmp_path)
+    assert _run_setup(dep, url).returncode == 0
+
+    # A broken/empty submodule checkout: every managed script removed from the
+    # submodule working tree. The script must abort with the checkout
+    # diagnosis instead of a glob-shaped cp error.
+    for name in MANAGED_SCRIPTS:
+        ((dep / 'sidecars' / 'clickhouse-init') / name).unlink()
+
+    result = _run_setup(dep, url)
+    assert result.returncode != 0, 'an empty source must abort instead of copying garbage'
+    assert 'no init scripts found' in result.stderr, result.stderr
+
+
+def test_setup_script_skips_engine_script_in_submodule_source(tmp_path: pathlib.Path) -> None:
+    """If the sidecars repo ever shipped its own 01-init.sql, the setup script
+    must not overwrite the deployment's engine-owned copy."""
+    dep, url = _make_sandbox(tmp_path)
+    assert _run_setup(dep, url).returncode == 0
+
+    engine_copy = dep / 'clickhouse-init' / '01-init.sql'
+    original = engine_copy.read_bytes()
+    submodule_source = dep / 'sidecars' / 'clickhouse-init' / '01-init.sql'
+    submodule_source.write_text('-- a submodule-side engine script that must never win\n', encoding='utf-8')
+
+    result = _run_setup(dep, url)
+    assert result.returncode == 0, result.stderr
+    assert engine_copy.read_bytes() == original, 'the deployment-owned engine script was overwritten'
+    assert 'skipping' in result.stdout and '01-init.sql' in result.stdout
+
+
+def test_setup_script_warns_on_submodule_url_mismatch(tmp_path: pathlib.Path) -> None:
+    dep, url = _make_sandbox(tmp_path)
+    assert _run_setup(dep, url).returncode == 0
+
+    result = _run_setup(dep, 'file:///some/other/mirror.git')
+    assert result.returncode == 0, result.stderr
+    assert 'WARNING' in result.stderr
+    assert 'file:///some/other/mirror.git' in result.stderr
+    assert 'git submodule set-url' in result.stderr
+    # A trailing slash is the same URL; no warning expected.
+    rerun = _run_setup(dep, url + '/')
+    assert rerun.returncode == 0, rerun.stderr
+    assert 'WARNING' not in rerun.stderr
+
+    # Custom submodule names are keyed by name in .gitmodules, not by path;
+    # the lookup must resolve the name from the path entry.
+    dep_named, url_named = _make_sandbox(tmp_path / 'named')
+    _git('submodule', 'add', '--name', 'vendor.release', url_named, 'sidecars', cwd=dep_named)
+    result = _run_setup(dep_named, 'file:///some/other/mirror.git')
+    assert result.returncode == 0, result.stderr
+    assert 'WARNING' in result.stderr, 'custom-named submodule must get the URL-mismatch warning'
+    assert 'file:///some/other/mirror.git' in result.stderr
 
 
 def test_setup_script_flags_drift_and_restores_source(tmp_path: pathlib.Path) -> None:

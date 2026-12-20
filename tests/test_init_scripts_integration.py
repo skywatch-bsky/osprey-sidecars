@@ -109,6 +109,11 @@ def _connect():
         username=os.environ.get('SIDECAR_INIT_INTEGRATION_CH_USER', 'default'),
         password=os.environ.get('SIDECAR_INIT_INTEGRATION_CH_PASSWORD', ''),
         database='default',
+        # Explicit per-request settings instead of relying on the in-file SET:
+        # each command() may or may not share a server session (the driver
+        # auto-generates a session id), and older servers gate the feature,
+        # so the fixture carries the flag itself.
+        settings={'allow_experimental_refreshable_materialized_view': 1},
         connect_timeout=REFRESH_WAIT_SECONDS,
         send_receive_timeout=REFRESH_WAIT_SECONDS,
     )
