@@ -83,6 +83,153 @@ Common variables:
 | `OSPREY_CLICKHOUSE_DB` | `default` | ClickHouse database name |
 | `POLL_INTERVAL_SECONDS` | varies | Seconds between analysis cycles |
 
+Add the following to your Osprey docker-compose.yaml
+
+```yaml
+  signup-anomaly:
+    build:
+      context: ./sidecars/signup_anomaly
+      dockerfile: Dockerfile
+    container_name: signup-anomaly
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - SIGNUP_ANOMALY_INTERVAL_SECONDS=3600
+      - SIGNUP_ANOMALY_DAILY_P_THRESHOLD=0.01
+      - SIGNUP_ANOMALY_HOURLY_P_THRESHOLD=0.05
+      - SIGNUP_ANOMALY_EXCLUDED_HOSTS=bsky.network,bridgy-fed.appspot.com,mostr.pub
+    restart: unless-stopped
+
+  url-overdispersion:
+    build:
+      context: ./sidecars/url_overdispersion
+      dockerfile: Dockerfile
+    container_name: url-overdispersion
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - URL_OVERDISPERSION_INTERVAL_SECONDS=900
+      - URL_OVERDISPERSION_VOLUME_P_THRESHOLD=0.01
+      - URL_OVERDISPERSION_DENSITY_P_THRESHOLD=0.01
+      - URL_OVERDISPERSION_BASELINE_DAYS=14
+      - URL_OVERDISPERSION_COLD_START_MIN_DAYS=3
+      - URL_OVERDISPERSION_MIN_SHARERS=3
+    restart: unless-stopped
+
+  account-entropy:
+    build:
+      context: ./sidecars/account_entropy
+      dockerfile: Dockerfile
+    container_name: account-entropy
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - ACCOUNT_ENTROPY_INTERVAL_SECONDS=3600
+      - ACCOUNT_ENTROPY_WINDOW_DAYS=7
+      - ACCOUNT_ENTROPY_MIN_POSTS=10
+      - ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9
+      - ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5
+    restart: unless-stopped
+
+  url-cosharing:
+    build:
+      context: ./sidecars/url_cosharing
+      dockerfile: Dockerfile
+    container_name: url-cosharing
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - URL_COSHARING_INTERVAL_SECONDS=3600
+      - URL_COSHARING_RESOLUTION=0.05
+      - URL_COSHARING_MIN_EDGE_WEIGHT=2
+      - URL_COSHARING_MIN_CLUSTER_SIZE=3
+      - URL_COSHARING_MIN_COSHARERS=3
+      - URL_COSHARING_JACCARD_THRESHOLD=0.5
+      - URL_COSHARING_EVOLUTION_WINDOW_DAYS=7
+    restart: unless-stopped
+
+  quote-overdispersion:
+    build:
+      context: ./sidecars/quote_overdispersion
+      dockerfile: Dockerfile
+    container_name: quote-overdispersion
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - QUOTE_OVERDISPERSION_INTERVAL_SECONDS=900
+      - QUOTE_OVERDISPERSION_VOLUME_P_THRESHOLD=0.01
+      - QUOTE_OVERDISPERSION_DENSITY_P_THRESHOLD=0.01
+      - QUOTE_OVERDISPERSION_BASELINE_DAYS=14
+      - QUOTE_OVERDISPERSION_COLD_START_MIN_DAYS=3
+      - QUOTE_OVERDISPERSION_MIN_SHARERS=3
+    restart: unless-stopped
+
+  quote-cosharing:
+    build:
+      context: ./sidecars/quote_cosharing
+      dockerfile: Dockerfile
+    container_name: quote-cosharing
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - QUOTE_COSHARING_INTERVAL_SECONDS=3600
+      - QUOTE_COSHARING_RESOLUTION=0.05
+      - QUOTE_COSHARING_MIN_EDGE_WEIGHT=2
+      - QUOTE_COSHARING_MIN_CLUSTER_SIZE=3
+      - QUOTE_COSHARING_MIN_COSHARERS=3
+      - QUOTE_COSHARING_JACCARD_THRESHOLD=0.5
+      - QUOTE_COSHARING_EVOLUTION_WINDOW_DAYS=7
+    restart: unless-stopped
+```
+
 ### account_entropy thresholds
 
 Account entropy sidecar uses three normalized threshold environment variables:
