@@ -297,34 +297,3 @@ The `account_entropy` sidecar uses three threshold variables. It sets `is_bot_li
 ### Statistical methodology
 
 In `signup_anomaly`, `url_overdispersion`, and `quote_overdispersion`, `*_P_THRESHOLD` variables are False Discovery Rate (FDR) targets for the Benjamini–Hochberg correction. Thresholds in `account_entropy` and `P_TP_THRESHOLD` in `exact_dup_classifier` are fixed cutoffs, not FDR targets. See [docs/calibration.md](docs/calibration.md) for post-deploy validation queries, provisional metric ranges, and tuning guidance.
-
-## Python runtime and free threading (PEP 703)
-
-All sidecars run the standard CPython 3.14 build in production. Free-threaded (`3.14t`) compatibility was tested on `2026-11-28`, and results are recorded in [tests/ft_results.json](tests/ft_results.json). Every sidecar stopped before the guarded test suite, so none is verified for free threading.
-
-| Sidecars | Classification | Evidence |
-|---|---|---|
-| `account_entropy`, `signup_anomaly`, `url_overdispersion`, `quote_overdispersion`, `exact_dup_classifier` | BLOCKED-RUNTIME | Importing `grpc._cython.cygrpc` (from `opentelemetry-exporter-otlp`) re-enabled the GIL on `3.14t`. The guarded suite did not run. |
-| `url_cosharing`, `quote_cosharing` | BLOCKED-DEPENDENCY | `igraph` and `leidenalg` ship only stable-ABI wheels, which `3.14t` cannot load. Building `leidenalg` from source failed on limited-API incompatibility. |
-
-These sidecars do not use the `clickhouse-connect` 1.x async client (`get_async_client`). It is not adopted because every sidecar runs a synchronous polling loop.
-
-Both blockers live in third-party dependencies. To re-evaluate a sidecar after those dependencies add free-threading support, run these steps inside its directory:
-
-1. Sync dependencies with the free-threaded Python build.
-
-   ```bash
-   uv sync --python 3.14t
-   ```
-
-2. If dependency sync succeeds, run the GIL-guarded test suite. Replace `<repo-root>` with the absolute path to the repository root.
-
-   ```bash
-   PYTHONPATH=<repo-root>/tools uv run --python 3.14t pytest -p ft_guard
-   ```
-
-3. Restore the standard Python 3.14 build, even if a previous step failed.
-
-   ```bash
-   uv sync --python 3.14
-   ```
