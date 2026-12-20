@@ -10,16 +10,11 @@ from quote_overdispersion.fdr import bh_adjust
 
 
 def extract_quoted_author_did(quoted_uri: str) -> str:
-    """Parse AT-URI format to extract the author DID.
+    """Return the first path segment after "at://" from a quoted AT-URI.
 
-    AT-URI format: at://did:plc:xxx/app.bsky.feed.post/yyy
-    Returns the DID (e.g., "did:plc:xxx") or empty string if parsing fails.
-
-    Edge cases handled:
-    - Empty input → empty string
-    - Missing "at://" prefix → empty string
-    - Malformed URI → empty string
-    - Any parsing error → empty string
+    Returns an empty string when the input is empty, lacks the "at://" prefix,
+    or has an empty first segment. Does not validate the returned segment as a
+    DID. Callers must treat the return value as unvalidated input.
     """
     if not quoted_uri:
         return ''

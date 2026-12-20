@@ -23,9 +23,7 @@ logger = logging.getLogger('url_cosharing.calibrate')
 
 
 def format_surface(network: SimilarityNetwork, result: DismantlingResult, accounts_raw: int) -> str:
-    """Pure formatter: TSV surface plus a summary footer (Functional Core logic
-    kept separate so the shell below stays untestable-thin).
-    """
+    """Pure formatter: TSV surface plus a summary footer."""
     lines = ['edge_quantile\tcentrality_quantile\tmin_component_density\tsurviving_nodes\tsurviving_edges']
     for cell in result.surface:
         lines.append(

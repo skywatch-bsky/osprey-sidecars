@@ -151,17 +151,11 @@ def fetch_excluded_shares_count_query(config: AnalysisConfig, as_of: date, exclu
 
 
 def fetch_raw_account_count_query(config: AnalysisConfig, as_of: date) -> str:
-    """Distinct accounts in the raw rolling window, before eligibility filters.
+    """Count distinct accounts in the rolling window before exclusions or eligibility filters.
 
-    Deliberately the PRE-EXCLUSION window population (issue #4 decision):
-    exclusion predicates apply only inside fetch_url_shares_query, so the
-    "mirrors the url_shares CTE" property no longer holds. Exclusion
-    suppression intentionally surfaces as extra accounts_raw ->
-    accounts_eligible attrition, quantified per run by
-    excluded_shares_suppressed in fetch_excluded_shares_count_query. Run
-    metadata reports both alongside accounts_eligible to expose stage-count
-    attrition; the main query's final output cannot provide it because its
-    rows are already filtered.
+    Exclusion predicates apply only in fetch_url_shares_query, so this count
+    includes excluded accounts. Run metadata reports this count alongside
+    accounts_eligible and excluded_shares_suppressed to measure stage attrition.
     """
     window_start, window_end = _window_bounds(config, as_of)
     return f"""
