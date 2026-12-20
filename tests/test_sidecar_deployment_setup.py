@@ -240,6 +240,15 @@ def test_setup_script_warns_on_submodule_url_mismatch(tmp_path: pathlib.Path) ->
     assert rerun.returncode == 0, rerun.stderr
     assert 'WARNING' not in rerun.stderr
 
+    # Custom submodule names are keyed by name in .gitmodules, not by path;
+    # the lookup must resolve the name from the path entry.
+    dep_named, url_named = _make_sandbox(tmp_path / 'named')
+    _git('submodule', 'add', '--name', 'vendor.release', url_named, 'sidecars', cwd=dep_named)
+    result = _run_setup(dep_named, 'file:///some/other/mirror.git')
+    assert result.returncode == 0, result.stderr
+    assert 'WARNING' in result.stderr, 'custom-named submodule must get the URL-mismatch warning'
+    assert 'file:///some/other/mirror.git' in result.stderr
+
 
 def test_setup_script_flags_drift_and_restores_source(tmp_path: pathlib.Path) -> None:
     dep, url = _make_sandbox(tmp_path)

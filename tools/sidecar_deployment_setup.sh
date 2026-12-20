@@ -82,9 +82,10 @@ git rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
 # 2. Register or update the submodule, preserving any operator-set checkout.
 # Resolve the submodule's registered name by its path: git allows the name
 # to differ from the checkout path, and the .gitmodules URL is keyed by name.
+# git config --list emits key=value lines; read splits on the first =.
 sub_name=""
-while IFS=$'\t' read -r key value; do
-    if [[ "$value" == "$sidecars_path" ]]; then
+while IFS='=' read -r key value; do
+    if [[ "$key" == *.path && "$value" == "$sidecars_path" ]]; then
         sub_name="${key#submodule.}"
         sub_name="${sub_name%.path}"
         break
@@ -98,13 +99,13 @@ sub_status="$(git submodule status -- "$sidecars_path" 2>/dev/null || true)"
 if [[ -n "$registered_url" && "${registered_url%/}" != "${submodule_url%/}" ]]; then
     echo "WARNING: the registered submodule URL ($registered_url) differs from" >&2
     echo "         --submodule-url ($submodule_url)." >&2
-    if [[ -n "$sub_status" ]]; then
+    if [[ -n "$sub_status" && "$sub_status" != -* ]]; then
         echo "         The registered URL stays in use for the existing checkout; to switch, run:" >&2
         echo "           git submodule set-url $sidecars_path $submodule_url" >&2
     else
-        echo "         The submodule is registered but not initialized; re-adding it below adopts" >&2
-        echo "         the --submodule-url. To keep the registered URL instead, run first:" >&2
-        echo "           git submodule set-url $sidecars_path $registered_url" >&2
+        echo "         The submodule is not initialized; (re-)adding below adopts the" >&2
+        echo "         --submodule-url. To use the registered URL instead, re-run with:" >&2
+        echo "           --submodule-url $registered_url" >&2
     fi
 fi
 if [[ -z "$sub_status" ]]; then
@@ -159,7 +160,9 @@ done
 
 # Warn on destination scripts the submodule no longer ships (renamed or
 # removed upstream): they would keep running in the deployment init loop.
-for dest in "$dest_dir"/[0-9][0-9]-*.sql; do
+# Same namespace as the copy loop (minus the engine's own script), so
+# anything copied here earlier but gone from the submodule is caught.
+for dest in "$dest_dir"/*.sql; do
     name="$(basename "$dest")"
     if [[ "$name" == "01-init.sql" ]]; then
         continue  # the engine's own script, owned by the deployment
