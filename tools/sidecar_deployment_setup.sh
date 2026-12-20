@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Wire this sidecar repository into an Osprey deployment checkout (gh #18).
+#
+# Registers this repository as a git submodule of the deployment, copies its
+# ClickHouse init scripts (02-07) into the deployment's clickhouse-init/
+# directory, and prints the remaining manual steps. It never edits Compose
+# files and never resets an initialized submodule checkout to the recorded
+# gitlink, so an upgrade the operator checked out (git submodule update
+# --remote, or a manual checkout) survives re-running this script.
+#
+# Usage: sidecar_deployment_setup.sh [DEPLOYMENT_PATH] [--submodule-url URL] [--sidecars-path PATH]
+# Requires: git, diff, cmp.
+
+set -euo pipefail
+
+deployment="."
+submodule_url="https://github.com/skywatch-bsky/osprey-sidecars.git"
+sidecars_path="sidecars"
+
+usage() {
+    cat <<'EOF'
+Usage: sidecar_deployment_setup.sh [DEPLOYMENT_PATH] [--submodule-url URL] [--sidecars-path PATH]
+
+Registers this repository as a git submodule of an Osprey deployment and
+copies its ClickHouse init scripts into the deployment's clickhouse-init/
+directory.
+
+Arguments:
+  DEPLOYMENT_PATH       Osprey deployment checkout (default: .)
+
+Options:
+  --submodule-url URL   Sidecar repository URL
+                        (default: https://github.com/skywatch-bsky/osprey-sidecars.git)
+  --sidecars-path PATH  Submodule path inside the deployment (default: sidecars)
+  -h, --help            Show this help
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --submodule-url)
+            [[ $# -ge 2 ]] || { echo "error: --submodule-url needs a value" >&2; exit 2; }
+            submodule_url="$2"
+            shift 2
+            ;;
+        --sidecars-path)
+            [[ $# -ge 2 ]] || { echo "error: --sidecars-path needs a value" >&2; exit 2; }
+            sidecars_path="$2"
+            shift 2
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "error: unknown option: $1" >&2
+            usage >&2
+            exit 2
+            ;;
+        *)
+            deployment="$1"
+            shift
+            ;;
+    esac
+done
+
+# 1. Validate the target checkout.
+if [[ ! -d "$deployment" ]]; then
+    echo "error: deployment path does not exist: $deployment" >&2
+    exit 1
+fi
+deployment="$(cd "$deployment" && pwd)"
+cd "$deployment"
+
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
+    { echo "error: $deployment is not a git repository" >&2; exit 1; }
+[[ -f docker-compose.yaml ]] ||
+    { echo "error: $deployment/docker-compose.yaml not found — is this an Osprey deployment checkout?" >&2; exit 1; }
+[[ -f clickhouse-init/01-init.sql ]] ||
+    { echo "error: $deployment/clickhouse-init/01-init.sql not found — the engine's init scripts are missing" >&2; exit 1; }
+
+# 2. Register or update the submodule, preserving any operator-set checkout.
+sub_status="$(git submodule status -- "$sidecars_path" 2>/dev/null || true)"
+if [[ -z "$sub_status" ]]; then
+    echo "Registering the sidecars submodule at $sidecars_path ($submodule_url)"
+    git submodule add "$submodule_url" "$sidecars_path"
+elif [[ "$sub_status" == -* ]]; then
+    echo "Initializing the registered submodule $sidecars_path"
+    git submodule update --init "$sidecars_path"
+else
+    echo "Submodule $sidecars_path is already initialized; leaving its checked-out commit untouched"
+fi
+sidecars_head="$(git -C "$sidecars_path" rev-parse --short HEAD)"
+echo "Sidecars submodule is checked out at $sidecars_head"
+
+# 3. Copy the sidecar init scripts into the deployment.
+src_dir="$sidecars_path/clickhouse-init"
+dest_dir="clickhouse-init"
+shopt -u nullglob
+src_scripts=("$src_dir"/0[2-7]-*.sql)
+shopt -s nullglob
+if [[ ${#src_scripts[@]} -eq 0 ]]; then
+    echo "error: no init scripts found in $src_dir — is the submodule checked out?" >&2
+    exit 1
+fi
+
+copied=0
+updated=0
+unchanged=0
+for src in "${src_scripts[@]}"; do
+    name="$(basename "$src")"
+    dest="$dest_dir/$name"
+    if [[ ! -e "$dest" ]]; then
+        cp "$src" "$dest"
+        echo "copied $name"
+        copied=$((copied + 1))
+    elif cmp -s "$src" "$dest"; then
+        unchanged=$((unchanged + 1))
+    else
+        echo "--- $name differs from the submodule source; overwriting. Diff summary (first 25 lines):"
+        diff -u "$dest" "$src" | head -n 25 || true
+        cp "$src" "$dest"
+        echo "overwrote $name (the sidecars submodule is the source of truth)"
+        updated=$((updated + 1))
+    fi
+done
+
+# Warn on destination scripts the submodule no longer ships (renamed or
+# removed upstream): they would keep running in the deployment init loop.
+for dest in "$dest_dir"/0[2-7]-*.sql; do
+    [[ -e "$dest" ]] || continue
+    name="$(basename "$dest")"
+    if [[ ! -e "$src_dir/$name" ]]; then
+        echo "WARNING: $name exists in $dest_dir but no longer exists in the sidecars submodule" >&2
+        echo "         (renamed or removed upstream). Remove it manually if it is obsolete." >&2
+    fi
+done
+
+echo
+echo "Setup complete: $copied copied, $updated updated, $unchanged already identical."
+echo
+echo "Next steps:"
+echo "  1. Add the sidecar service blocks to your docker-compose.yaml — follow the"
+echo "     'Configuration and Docker Compose' example in the sidecars README"
+echo "     (https://github.com/skywatch-bsky/osprey-sidecars#configuration-and-docker-compose)."
+echo "     exact_dup_classifier has extra requirements; see its own README."
+echo "  2. Add the fail-fast init override from"
+echo "     https://github.com/skywatch-bsky/osprey-sidecars/blob/main/docs/deployment.md"
+echo "     (docker-compose.override.yaml) so a failing init script stops the stack"
+echo "     instead of booting half-initialized."
+echo "  3. Bring the stack up and verify: see the 'Bring-up and verification' section"
+echo "     in docs/deployment.md."

@@ -4,7 +4,7 @@
 
 ## Install and run
 
-These sidecars are background services for an Osprey deployment, not a standalone desktop application. ClickHouse is the database where Osprey stores event data. To change or test sidecar code locally, see [Developer setup](#developer-setup).
+These sidecars are background services for an Osprey deployment, not a standalone desktop application. ClickHouse is the database where Osprey stores event data. To wire the sidecars into an Osprey deployment as a git submodule, see [docs/deployment.md](docs/deployment.md). To change or test sidecar code locally, see [Developer setup](#developer-setup).
 
 Before you start, make sure you have:
 
@@ -177,6 +177,8 @@ Every sidecar reads ClickHouse connection details from environment variables. Ch
 Pass database credentials with `OSPREY_CLICKHOUSE_USER` and `OSPREY_CLICKHOUSE_PASSWORD`. Six sidecars read their polling interval from `<PREFIX>_INTERVAL_SECONDS`, such as `SIGNUP_ANOMALY_INTERVAL_SECONDS`. The `exact_dup_classifier` sidecar reads `POLL_INTERVAL_SECONDS` instead.
 
 Add the `x-` blocks at the top level of your Osprey `docker-compose.yaml` and merge the six entries into `services`. This example assumes your Compose file defines `clickhouse` and `clickhouse-init` services and places the sidecars under `./sidecars/`.
+
+Make the deployment's `clickhouse-init` loop fail fast: as written it reports only the last script's exit status, so a failing script boots the stack half-initialized. A ready-to-use `docker-compose.override.yaml` is in [docs/deployment.md](docs/deployment.md).
 
 ```yaml
 x-clickhouse-env: &clickhouse-env
