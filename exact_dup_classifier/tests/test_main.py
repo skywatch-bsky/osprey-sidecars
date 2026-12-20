@@ -1,9 +1,10 @@
-from dataclasses import replace
+from dataclasses import astuple, replace
 from types import SimpleNamespace
 
 import pytest
 
-from exact_dup_classifier.config import AnalysisConfig, AppConfig
+from exact_dup_classifier.config import AnalysisConfig, AppConfig, ClickHouseConfig
+from exact_dup_classifier.db import ExactDupDb
 from exact_dup_classifier.main import run_cycle
 from exact_dup_classifier.ozone import OzoneWriteError
 
@@ -157,3 +158,42 @@ def test_failed_insert_does_not_kill_next_episode(episode, citations) -> None:
     run_cycle(db, AppConfig(), FakeTypeSafe(), None)
     assert len(db.recorded) == 1
     assert db.recorded[0].text_sample == 'next episode'
+
+
+class DriverRowsClient:
+    def __init__(self, watermark_rows, episode_rows, citation_rows) -> None:
+        self.rows = {
+            'maxOrNull(first_seen)': watermark_rows,
+            'GROUP BY UserId, PostTextCleaned': episode_rows,
+            'GROUP BY AtUri': citation_rows,
+        }
+        self.query_params = []
+        self.inserts = []
+
+    def query(self, sql, **kwargs):
+        for marker, rows in self.rows.items():
+            if marker in sql:
+                if 'parameters' in kwargs:
+                    self.query_params.append(kwargs['parameters'])
+                return SimpleNamespace(result_rows=rows)
+        raise AssertionError(f'unexpected query: {sql[:60]}')
+
+    def insert(self, **kwargs) -> None:
+        self.inserts.append(kwargs)
+
+
+def test_cycle_completes_with_naive_driver_watermark(episode, citations) -> None:
+    client = DriverRowsClient(
+        [(episode.first_seen.replace(tzinfo=None),)],
+        [astuple(episode)],
+        [astuple(c) for c in citations],
+    )
+    db = ExactDupDb(ClickHouseConfig(), client=client)
+    run_cycle(db, AppConfig(), FakeTypeSafe(), None)
+    since = client.query_params[0]['watermark']
+    assert since.tzinfo is not None
+    assert since < episode.first_seen
+    assert len(client.inserts) == 1
+    inserted_first_seen = client.inserts[0]['data'][0][6]
+    assert inserted_first_seen.tzinfo is not None
+    assert inserted_first_seen == episode.first_seen

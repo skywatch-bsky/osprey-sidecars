@@ -13,6 +13,8 @@ unsupported-extension detection it exists to catch.
 import sys
 import sysconfig
 
+import pytest
+
 _START_FAIL = (
     'ft_guard: not a free-threaded interpreter (Py_GIL_DISABLED != 1). '
     'Run pytest under `uv run --python 3.14t pytest -p ft_guard`.'
@@ -31,4 +33,4 @@ def pytest_configure(config) -> None:
 
 def pytest_sessionfinish(session, exitstatus) -> None:
     if sys._is_gil_enabled():
-        raise RuntimeError(_FINISH_FAIL)
+        pytest.exit(_FINISH_FAIL, returncode=pytest.ExitCode.TESTS_FAILED)

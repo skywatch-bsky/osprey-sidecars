@@ -172,7 +172,7 @@ def cluster_graph(graph: ig.Graph, resolution: float, min_cluster_size: int) -> 
 
         sample_dids = member_list[:10]
 
-        sample_uris_list = list(unique_uris_set)[:10]
+        sample_uris_list = sorted(unique_uris_set)[:10]
 
         result = ClusterResult(
             cluster_id='',

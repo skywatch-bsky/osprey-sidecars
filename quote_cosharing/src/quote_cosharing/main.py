@@ -39,10 +39,7 @@ _shutdown = False
 
 
 def _sanitize_did(did: str) -> str:
-    """Remove non-allowed characters from DID for defence-in-depth SQL safety.
-
-    DIDs should match pattern did:plc:[a-z0-9]+. Keep only these characters.
-    """
+    """Strip characters outside [a-z0-9:.] from a DID without validating format."""
     return re.sub(r'[^a-z0-9:.]', '', did)
 
 

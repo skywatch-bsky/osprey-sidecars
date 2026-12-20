@@ -17,7 +17,7 @@ def test_readme_documents_telemetry_env_vars() -> None:
 
 def test_docs_mention_high_cardinality_guardrails() -> None:
     root = Path(__file__).resolve().parents[1]
-    text = (root / 'README.md').read_text() + '\n' + (root / 'CLAUDE.md').read_text()
+    text = (root / 'README.md').read_text() + '\n' + (root / 'AGENTS.md').read_text()
     assert 'high-cardinality' in text
     for term in ['did', 'shared_uris', 'cluster_id']:
         assert term in text

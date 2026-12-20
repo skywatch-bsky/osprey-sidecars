@@ -32,9 +32,7 @@ logger = logging.getLogger('url_cosharing.backfill')
 
 
 def parse_date_range(argv: list[str], today: date) -> tuple[date, date]:
-    """Parse and validate [start, end] from CLI args (Functional Core logic
-    kept separate so the shell below stays untestable-thin).
-    """
+    """Parse and validate [start, end] from CLI args."""
     if not 1 <= len(argv) <= 2:
         raise ValueError('usage: python -m url_cosharing.backfill START_DATE [END_DATE]')
     start = date.fromisoformat(argv[0])

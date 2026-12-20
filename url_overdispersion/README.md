@@ -25,22 +25,27 @@ uv run python -m url_overdispersion.main
 
 # Run via Docker
 docker build -t url-overdispersion .
-docker run --env-file .env url-overdispersion
+docker run url-overdispersion
 ```
 
 ## Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CLICKHOUSE_HOST` | `localhost` | ClickHouse server host |
-| `CLICKHOUSE_PORT` | `8123` | ClickHouse HTTP port |
-| `CLICKHOUSE_DATABASE` | `default` | Database name |
-| `POLL_INTERVAL_SECONDS` | `300` | Seconds between analysis cycles |
+| `OSPREY_CLICKHOUSE_HOST` | `localhost` | ClickHouse server host |
+| `OSPREY_CLICKHOUSE_PORT` | `8123` | ClickHouse HTTP port |
+| `OSPREY_CLICKHOUSE_USER` | `default` | ClickHouse username |
+| `OSPREY_CLICKHOUSE_PASSWORD` | `clickhouse` | ClickHouse password |
+| `OSPREY_CLICKHOUSE_DB` | `default` | Database name |
+| `URL_OVERDISPERSION_INTERVAL_SECONDS` | `900` | Seconds between analysis cycles |
 | `URL_OVERDISPERSION_VOLUME_P_THRESHOLD` | `0.05` | FDR target for volume anomalies (q-value threshold) |
 | `URL_OVERDISPERSION_DENSITY_P_THRESHOLD` | `0.05` | FDR target for density anomalies (q-value threshold) |
 | `URL_OVERDISPERSION_BASELINE_DAYS` | `14` | Rolling baseline window in days |
 | `URL_OVERDISPERSION_COLD_START_MIN_DAYS` | `3` | Minimum baseline days to use entity baseline |
-| `URL_OVERDISPERSION_MIN_SHARERS` | `3` | Minimum unique sharers required to score a domain on a given day |
+| `URL_OVERDISPERSION_MIN_SHARERS` | `3` | Minimum unique sharers required to score a domain in a scored bucket |
+| `URL_OVERDISPERSION_WATCHLIST_DOMAINS` | *(empty)* | Comma-separated domains flagged as `on_watchlist` in the output; all domains are scored either way |
+| `URL_OVERDISPERSION_SOURCE_TABLE` | `osprey_execution_results` | Source table name |
+| `URL_OVERDISPERSION_OUTPUT_TABLE` | `url_overdispersion_results` | Output table name |
 
 
 ## OpenTelemetry

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Daily calibration check for the statistical sidecars.
 #
-# Runs the post-deploy validation queries from
-# osprey-sidecars/docs/calibration.md against ClickHouse and writes a dated
-# report. Rows breaching the playbook's healthy ranges are marked WARN; the
-# script exits non-zero when any WARN is present so cron output surfaces it.
+# Runs heuristic ClickHouse checks and writes a dated report. The checks do not
+# reproduce every query in docs/calibration.md. WARN thresholds are operational
+# starting points, not validated health guarantees. The script exits non-zero
+# when a WARN appears so cron output surfaces it.
 #
 # Usage: sidecar_calibration_check.sh [report_dir]
 # Requires: docker (with the clickhouse container running).
@@ -51,8 +51,10 @@ FROM (
 )
 ORDER BY tbl FORMAT PrettyCompactMonoBlock;
 
-SELECT '== Count-test sidecars: flag rate / q-saturation / NB engagement (last 24h) ==' FORMAT TSVRaw;
-SELECT sidecar, granularity, total, flagged, flag_rate_pct, q_saturated_pct, nb_pct, entity_pct,
+SELECT '== Count-test sidecars: flag rate / q-saturation / NB-proxy share (last 24h) ==' FORMAT TSVRaw;
+-- nb_proxy_pct approximates NB branch engagement from stored columns.
+-- Do not enforce a numeric band on this column.
+SELECT sidecar, granularity, total, flagged, flag_rate_pct, q_saturated_pct, nb_proxy_pct, entity_pct,
        multiIf(total >= 50 AND flag_rate_pct > 10, 'WARN flag rate > 10%',
                total >= 50 AND q_saturated_pct > 90, 'WARN q-values saturated',
                'OK') AS status
@@ -63,7 +65,7 @@ FROM (
            countIf(is_anomaly = 1) AS flagged,
            round(countIf(is_anomaly = 1) / count() * 100, 2) AS flag_rate_pct,
            round(countIf(q_value >= 0.999) / count() * 100, 1) AS q_saturated_pct,
-           round(countIf(dispersion_index > 1.0) / count() * 100, 1) AS nb_pct,
+           round(countIf(dispersion_index > 1.0) / count() * 100, 1) AS nb_proxy_pct,
            round(countIf(baseline_source = 'entity') / count() * 100, 1) AS entity_pct
     FROM pds_signup_anomalies
     WHERE run_timestamp >= now() - INTERVAL 24 HOUR
@@ -154,9 +156,11 @@ FROM (
 )
 ORDER BY sidecar, run_date DESC, pct_of_day DESC FORMAT PrettyCompactMonoBlock;
 
-SELECT '== Newman weight sanity (yesterday pairs; both counts must be 0) ==' FORMAT TSVRaw;
+SELECT '== Newman weights (yesterday; URL pairs are legacy and not consumed by the sidecar) ==' FORMAT TSVRaw;
 SELECT sidecar, pairs, zero_newman, newman_gt_raw, avg_newman,
-       if(zero_newman > 0 OR newman_gt_raw > 0, 'WARN newman weights invalid', 'OK') AS status
+       multiIf(pairs = 0, 'WARN no pairs written for yesterday',
+               zero_newman > 0 OR newman_gt_raw > 0, 'WARN newman weights invalid',
+               'OK') AS status
 FROM (
     SELECT 'url' AS sidecar, count() AS pairs,
            countIf(newman_weight <= 0) AS zero_newman,

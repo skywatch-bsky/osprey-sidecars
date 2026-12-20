@@ -16,10 +16,6 @@ class TestCountPValue:
 
         count_p_value(3, 2.0, 4.0) should give NB(r=2, p=0.5).
         For NB(r=2, p=0.5), P(X=k) = (k+1)·0.25·0.5^k.
-        P(X≥3) = 1 - (P(X=0) + P(X=1) + P(X=2))
-               = 1 - (0.25 + 0.125 + 0.0625) = 1 - 0.4375 = 0.5625
-
-        Actually computing more carefully:
         r = 2, p = 0.5
         P(X=0) = 0.5^2 = 0.25
         P(X=1) = 2 · 0.5 · 0.5^2 = 0.25

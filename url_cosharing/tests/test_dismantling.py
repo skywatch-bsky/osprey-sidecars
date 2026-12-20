@@ -38,8 +38,7 @@ def planted_core_graph() -> ig.Graph:
         edges.append((8 + i, 8 + i + 1))
         weights.append(0.2)
 
-    # Close the ring to ensure connectivity within background
-    edges.append((8 + 29, 8))  # bg29 -> core0 bridge
+    edges.append((8 + 29, 8))
     weights.append(0.1)
 
     # Additional bridges from core to background to ensure the graph is connected

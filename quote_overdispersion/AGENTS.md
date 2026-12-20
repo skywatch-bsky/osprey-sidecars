@@ -1,6 +1,6 @@
 # Quote Post Overdispersion Sidecar
 
-Last verified: 2026-11-29
+Last verified: 2026-12-20
 
 ## Purpose
 
@@ -30,6 +30,8 @@ Functional Core / Imperative Shell:
 ### Volume Testing
 - **Baseline:** Median daily quote count (rolling 7-day window, densified with zeros)
 - **Test:** Negative binomial with method-of-moments dispersion factor; Poisson when variance ≤ mean
+- **Dispersion factor:** phi = rolling_volume_variance / rolling_volume_mean, the variance-to-mean ratio (phi = 1 under Poisson). When phi > 1, the NB test runs with mean = rolling_volume_median and variance = phi × rolling_volume_median. When phi <= 1, or the rolling mean or median is missing, variance is unset and the test falls back to Poisson. The population baseline instead uses the precomputed cross-sectional dispersion (varPop/avg clamped at 20.0) times the population median.
+- **Known limitations of the dispersion factor:** phi is a method-of-moments estimate from a small rolling sample of daily buckets, so it is noisy and one burst day moves it. The ratio comes from the mean but is scaled onto the median, so the constructed variance matches the observed rolling variance only when mean = median; under right-skewed counts (median < mean) it is smaller. These properties describe the estimator's construction. No detection-performance benefit of the mean-to-median scaling has been measured.
 - **One-sided:** Upper tail (high volume anomaly)
 
 ### Density Testing
@@ -39,7 +41,7 @@ Functional Core / Imperative Shell:
 - **Known approximation:** First share is always unique (dependent event); model treats all sharers as independent
 
 ### Baseline Selection
-- **Entity baseline:** Used when ≥ 1 day of rolling data exist AND rolling median volume > 0 AND rolling mean density > 0
+- **Entity baseline:** Used when at least `QUOTE_OVERDISPERSION_COLD_START_MIN_DAYS` days of rolling data exist (default 1) AND rolling median volume > 0 AND rolling mean density > 0
 - **Population baseline:** Used when entity baseline unavailable; computed cross-sectionally over all scored quoted posts today (median observed volume, cross-sectional dispersion clamped at 20.0, cross-sectional density variance)
 - **Fallback:** Returns zero baseline (p-value = 1.0 for all tests)
 
@@ -52,8 +54,8 @@ Functional Core / Imperative Shell:
 ### Baseline Densification
 - **Dense grid:** All (quoted_uri, day) pairs from first-seen through today, with zero volume/NULL density for inactive days
 - **min_sharers isolation:** Applied only to today's scored rows (the final WHERE clause), not to historical baseline construction
-- **Rolling window:** 7-day entity lookback, 14-hour hourly lookback partitioned by hour-of-day
-- **Window sampling:** arraySlice to first 5 sample user DIDs per (quoted_uri, bucket)
+- **Rolling window:** 7 preceding daily buckets for the entity lookback; the hourly lookback uses `QUOTE_OVERDISPERSION_BASELINE_DAYS` (default 7) preceding same-hour-of-day buckets, partitioned by `quoted_uri` and hour-of-day
+- **Window sampling:** arraySlice caps samples at up to 5 user DIDs per (quoted_uri, bucket); `groupArray` does not order rows before slicing, so the samples are not deterministic
 
 ## Output Columns
 
@@ -61,13 +63,13 @@ Scored results include volume and density p-values, q-values, and four diagnosti
 - `rolling_volume_median`, `rolling_volume_variance`: Median volume and variance from entity baseline
 - `rolling_density_mean`, `rolling_density_variance`: Mean and variance of sharer density from entity baseline
 
-These columns enable recomputing dispersion factors and FDR adjustments without re-fetching baselines.
+These columns support recomputing the density test's beta-binomial parameters (method-of-moments α/β from the stored rolling density mean and variance) and the volume test's expected count (the stored median) without re-fetching baselines. The volume dispersion factor cannot be recomputed from stored columns alone: it is `rolling_volume_variance / rolling_volume_mean`, and `rolling_volume_mean` is computed in the baseline query but is not persisted.
 
 ## Commands
 
 - `cd quote_overdispersion && uv run pytest` — Run tests
 - `cd quote_overdispersion && uv run ty check` — Type check
-- `docker compose up quote-overdispersion` — Start sidecar
+- `docker compose up quote-overdispersion` — Run via compose from the `skywatch-osprey` deployment repo (its `docker-compose.yaml` defines this service, builds it from `sidecars/quote_overdispersion`, and sets its environment inline)
 
 
 ## OpenTelemetry
@@ -75,5 +77,3 @@ These columns enable recomputing dispersion factors and FDR adjustments without 
 `telemetry.py` is imperative shell. Functional core modules must not import OpenTelemetry; keep OTel setup and span/metric helpers in `telemetry.py` and orchestration calls in `main.py`.
 
 Allowed dimensions are fixed stage names, coarse counts, booleans, granularity where applicable, `window_days` where applicable, and `error.type`. Do not emit high-cardinality or sensitive values, including quoted_uri, sample_dids, DIDs, URLs/domains, quoted URIs, PDS hosts, rkeys, sample arrays, table names, SQL/query text, credentials, or exception messages.
-
-Run tests with `cd quote_overdispersion && uv run pytest`.

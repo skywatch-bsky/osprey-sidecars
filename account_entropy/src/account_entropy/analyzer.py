@@ -153,8 +153,8 @@ def score_account(
     Score a single account for bot-like posting behaviour.
 
     Computes normalized hourly and interval entropy plus coefficient of variation,
-    applies thresholds independently, and flags is_bot_like when hourly flag is set
-    AND at least one of (interval flag or cv flag) is set (three-way conjunction).
+    applies thresholds independently, and flags is_bot_like when the hourly flag is
+    set AND at least one of the interval flag or the CV flag is set.
 
     Critical threshold directions:
     - Hourly entropy norm: HIGH entropy = bot-like. Flag when >= threshold (default 0.85).

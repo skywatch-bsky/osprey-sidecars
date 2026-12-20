@@ -13,7 +13,7 @@ Detects anomalous PDS signup spikes using negative binomial (NB) statistics with
 5. Adjusts raw p-values using Benjamini–Hochberg (BH) FDR per cycle and granularity; `q_value < threshold` flags anomaly
 6. Writes scored results including p-value, q-value, and dispersion diagnostics to `pds_signup_anomalies`
 
-Excluded hosts (`bsky.network`, `bridgy-fed`, `mostr.pub`) are never scored.
+Excluded hosts (`bsky.network`, `bridgy-fed.appspot.com`, `mostr.pub`) are never scored.
 
 **Hourly baselines** use hour-of-day matching: each 1 a.m. today is compared to 1 a.m. yesterday, 1 a.m. two days ago, etc., preventing circadian patterns from inflating baselines.
 
@@ -31,20 +31,26 @@ uv run python -m signup_anomaly.main
 
 # Run via Docker
 docker build -t signup-anomaly .
-docker run --env-file .env signup-anomaly
+docker run signup-anomaly
 ```
 
 ## Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CLICKHOUSE_HOST` | `localhost` | ClickHouse server host |
-| `CLICKHOUSE_PORT` | `8123` | ClickHouse HTTP port |
-| `CLICKHOUSE_DATABASE` | `default` | Database name |
+| `OSPREY_CLICKHOUSE_HOST` | `localhost` | ClickHouse server host |
+| `OSPREY_CLICKHOUSE_PORT` | `8123` | ClickHouse HTTP port |
+| `OSPREY_CLICKHOUSE_USER` | `default` | ClickHouse username |
+| `OSPREY_CLICKHOUSE_PASSWORD` | `clickhouse` | ClickHouse password |
+| `OSPREY_CLICKHOUSE_DB` | `default` | Database name |
+| `SIGNUP_ANOMALY_INTERVAL_SECONDS` | `3600` | Seconds between analysis cycles |
 | `SIGNUP_ANOMALY_DAILY_P_THRESHOLD` | `0.01` | BH-FDR target (q-value threshold) for daily anomalies |
-| `SIGNUP_ANOMALY_HOURLY_P_THRESHOLD` | `0.05` | BH-FDR target (q-value threshold) for hourly anomalies |
+| `SIGNUP_ANOMALY_HOURLY_P_THRESHOLD` | `0.05` | BH-FDR target (q-value threshold) for hourly anomalies; hourly rows on a population baseline use the daily threshold instead |
 | `SIGNUP_ANOMALY_BASELINE_DAYS` | `7` | Rolling window size (days) for baseline computation |
-| `POLL_INTERVAL_SECONDS` | `300` | Seconds between analysis cycles |
+| `SIGNUP_ANOMALY_COLD_START_MIN_DAYS` | `3` | Minimum history days before a PDS uses its own baseline |
+| `SIGNUP_ANOMALY_EXCLUDED_HOSTS` | `bsky.network,bridgy-fed.appspot.com,mostr.pub` | Comma-separated PDS hosts never scored |
+| `SIGNUP_ANOMALY_SOURCE_TABLE` | `osprey_execution_results` | Source table name |
+| `SIGNUP_ANOMALY_OUTPUT_TABLE` | `pds_signup_anomalies` | Output table name |
 
 
 ## OpenTelemetry

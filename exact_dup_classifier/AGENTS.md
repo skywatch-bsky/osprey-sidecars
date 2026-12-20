@@ -1,6 +1,6 @@
 # Exact Dup Classifier Sidecar
 
-Last verified: 2026-11-29
+Last verified: 2026-12-20
 
 ## Purpose
 
@@ -37,13 +37,11 @@ Functional Core / Imperative Shell:
 - `cd exact_dup_classifier && uv run pytest` — Run tests
 - `cd exact_dup_classifier && uv run ruff check` — Lint
 - `cd exact_dup_classifier && uv run ty check` — Type check
-- `docker build -t exact-dup-classifier exact_dup_classifier/` — Build image (compose service lives in the main Osprey repo)
+- `docker build -t exact-dup-classifier exact_dup_classifier/` — Build image from the repository root
 
 
 ## OpenTelemetry
 
 `telemetry.py` is imperative shell. Functional core modules must not import OpenTelemetry; keep OTel setup and span/metric helpers in `telemetry.py` and orchestration calls in `main.py`.
 
-Allowed dimensions are fixed stage names, coarse counts, booleans, granularity where applicable, `window_days` where applicable, and `error.type`. Do not emit high-cardinality or sensitive values, including user_id, sample_rkeys, rkey, DIDs, URLs/domains, quoted URIs, PDS hosts, rkeys, sample arrays, table names, SQL/query text, credentials, or exception messages. In particular no account identifiers or post text are emitted as telemetry attributes.
-
-Run tests with `cd exact_dup_classifier && uv run pytest`.
+Allowed dimensions are fixed stage names, coarse counts, booleans, granularity where applicable, `window_days` where applicable, and `error.type`. Do not emit high-cardinality or sensitive values, including user_id, sample_rkeys, rkeys, DIDs, URLs/domains, quoted URIs, PDS hosts, sample arrays, table names, SQL/query text, credentials, or exception messages. In particular no account identifiers or post text are emitted as telemetry attributes.
