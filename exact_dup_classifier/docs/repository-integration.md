@@ -24,12 +24,8 @@ The other sidecars can leave the new Action column blank.
 
 The classifier requires `TYPESAFE_API_KEY`, the `OSPREY_CLICKHOUSE_*` settings,
 and `OZONE_HANDLE`, `OZONE_ADMIN_PASSWORD`, `OZONE_DID`, `OZONE_PDS` for live
-writes. `DRY_RUN` defaults to true. The pipeline is text-only by construction:
-it never fetches images or blobs, per the media-retrieval policy. Sexual
-self-labels do not gate labeling under the 2026-11-20 operator amendment;
-the sidecar README states the same amendment more broadly as covering gating,
-deferral, and suppression, while this note's earlier draft called it
-"restricts media retrieval only".
+writes. `DRY_RUN` defaults to true. The pipeline is text-only: it never fetches
+images or blobs. Sexual self-labels do not gate, defer, or suppress labeling.
 
 ## Calibration guide — stale premise, nothing to edit
 

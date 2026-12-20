@@ -2,8 +2,7 @@
 
 Classifies `ExactDuplicateFloodRule` episodes with TypeSafe Jev (`jev-1.14.0`).
 The pipeline is text-only by construction: it never fetches images or blobs.
-This complies with the media-retrieval policy. Sexual self-labels do not gate,
-defer, or suppress labeling, per the 2026-11-20 operator amendment.
+Sexual self-labels do not gate, defer, or suppress labeling.
 
 ## Run
 
