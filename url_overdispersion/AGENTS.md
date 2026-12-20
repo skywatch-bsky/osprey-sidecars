@@ -1,6 +1,6 @@
 # URL Overdispersion Sidecar
 
-Last verified: 2026-11-29
+Last verified: 2026-12-20
 
 ## Purpose
 
@@ -52,8 +52,8 @@ Functional Core / Imperative Shell:
 ### Baseline Densification
 - **Dense grid:** All (domain, day) pairs from first-seen through today, with zero volume/NULL density for inactive days
 - **min_sharers isolation:** Applied only to today's scored rows (the final WHERE clause), not to historical baseline construction
-- **Rolling window:** 14-day entity lookback, 14-hour hourly lookback partitioned by hour-of-day
-- **Window sampling:** arraySlice to first 5 sample user IDs and first 5 sample URLs per (domain, bucket)
+- **Rolling window:** 14 preceding daily buckets for the entity lookback; the hourly lookback uses `URL_OVERDISPERSION_BASELINE_DAYS` (default 14) preceding same-hour-of-day buckets, partitioned by `domain` and hour-of-day
+- **Window sampling:** arraySlice caps samples at up to 5 user IDs and up to 5 URLs per (domain, bucket); `groupArray` does not order rows before slicing, so the samples are not deterministic
 
 ## Output Columns
 
@@ -61,13 +61,13 @@ Scored results include volume and density p-values, q-values, and four diagnosti
 - `rolling_volume_median`, `rolling_volume_variance`: Median volume and variance from entity baseline
 - `rolling_density_mean`, `rolling_density_variance`: Mean and variance of sharer density from entity baseline
 
-These columns enable recomputing dispersion factors and FDR adjustments without re-fetching baselines.
+These columns support recomputing the density test's beta-binomial parameters (method-of-moments α/β from the stored rolling density mean and variance) and the volume test's expected count (the stored median) without re-fetching baselines. The volume dispersion factor cannot be recomputed from stored columns alone: it is `rolling_volume_variance / rolling_volume_mean`, and `rolling_volume_mean` is computed in the baseline query but is not persisted.
 
 ## Commands
 
 - `cd url_overdispersion && uv run pytest` — Run tests
 - `cd url_overdispersion && uv run ty check` — Type check
-- `docker compose up url-overdispersion` — Start sidecar
+- `docker compose up url-overdispersion` — Run via compose from the `skywatch-osprey` deployment repo (its `docker-compose.yaml` defines this service, builds it from `sidecars/url_overdispersion`, and sets its environment inline)
 
 
 ## OpenTelemetry
@@ -75,5 +75,3 @@ These columns enable recomputing dispersion factors and FDR adjustments without 
 `telemetry.py` is imperative shell. Functional core modules must not import OpenTelemetry; keep OTel setup and span/metric helpers in `telemetry.py` and orchestration calls in `main.py`.
 
 Allowed dimensions are fixed stage names, coarse counts, booleans, granularity where applicable, `window_days` where applicable, and `error.type`. Do not emit high-cardinality or sensitive values, including domain, sample_urls, sample_dids, DIDs, URLs/domains, quoted URIs, PDS hosts, rkeys, sample arrays, table names, SQL/query text, credentials, or exception messages.
-
-Run tests with `cd url_overdispersion && uv run pytest`.

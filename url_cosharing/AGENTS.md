@@ -1,6 +1,6 @@
 # URL Co-Sharing Graph Sidecar
 
-Last verified: 2026-11-29
+Last verified: 2026-12-20
 
 ## Purpose
 
@@ -28,7 +28,7 @@ Functional Core / Imperative Shell:
 
 **Mono-URL exclusion (SQL):** Accounts whose *eligible* URL set collapses to a single URL after the df floor are excluded in `fetch_url_shares_query`. Cosine over a 1-sparse vector is degenerate (exactly 0 or 1 after normalization), so such accounts form artificial similarity-1.0 cliques around viral one-shot links (e.g. community badge URLs) instead of contributing gradable co-sharing evidence. The ≥2 bound is the mathematical minimum for cosine to grade — not a tuning knob.
 
-**Density-Based Dismantling:** Grid search over (edge_quantile, centrality_quantile) pairs; the selected cell is the one with the largest jump in minimum-component-density relative to its grid neighbours (the knee), among cells whose density ≥ density_floor that also satisfy the guardrails. Applies knee-detection heuristic to avoid over-flagging (knee_found = false on days with weak phase transitions is expected behaviour). Guardrails (ours, not the paper's — the paper prescribes no size cap): reject candidates if survived nodes exceed min(max_flagged_fraction × eligible, max_flagged_accounts) or fall below min_cluster_size. The absolute cap (default 750) governs normal days because observed coordinated cores are roughly constant in absolute size (paper: 25–764 across 6k–178k-account networks); the fraction (default 0.05) guards degenerate low-eligibility days.
+**Density-Based Dismantling:** Grid search over (edge_quantile, centrality_quantile) pairs. Each cell's jump is the larger of its minimum-component-density increase versus the previous edge-quantile cell (same centrality column) and versus the previous centrality-quantile cell (same edge row); candidates sort by jump, then density, then both quantiles (descending) and are tried in that order — the first cell with density ≥ density_floor whose survivor count passes the guardrails is selected (`dismantle()` in `dismantling.py`). If no candidate qualifies, `knee_found = false` and nothing is flagged — expected behaviour on days with weak phase transitions. Guardrails (ours, not the paper's — the paper prescribes no size cap): reject candidates if survived nodes exceed min(max_flagged_fraction × eligible, max_flagged_accounts) or fall below min_cluster_size. The absolute cap (default 750) governs normal days because observed coordinated cores are roughly constant in absolute size (paper: 25–764 across 6k–178k-account networks); the fraction (default 0.05) guards degenerate low-eligibility days.
 
 **Precision-First Semantics:** Pipeline targets precision > 0.9 at recall ≈ 0.1 per the paper — cluster membership is a strong coordination signal, not exhaustive coverage. Empty results (`knee_found = false`) are correct behaviour; investigate only if paired with rising account eligibility.
 
@@ -47,7 +47,7 @@ Functional Core / Imperative Shell:
 ## Contract
 
 - **Input:** `osprey_execution_results` (account DIDs, URL shares, dates); optional `exclusions.yaml` via `URL_COSHARING_EXCLUSIONS_FILE`
-- **Output:** `url_cosharing_clusters` (cluster results, metrics + `mean_edge_similarity`, `subgraph_density`, evolution), `url_cosharing_membership` (daily snapshots, no TTL — retained for post-hoc analysis since 2026-07-07), `url_cosharing_runs` (run metadata incl. `excluded_domains_count`, `excluded_dids_count`, `exclusions_hash`, `excluded_shares_suppressed`)
+- **Output:** `url_cosharing_clusters` (cluster results, metrics + `mean_edge_similarity`, `subgraph_density`, evolution), `url_cosharing_membership` (daily snapshots; the 2026-07-07 removal of the deployment's 7-day TTL keeps them for post-hoc analysis, but `clickhouse-init/05-url-cosharing.sql` still declares `TTL run_date + INTERVAL 7 DAY DELETE`, so fresh installs retain only 7 days unless the TTL is removed), `url_cosharing_runs` (run metadata incl. `excluded_domains_count`, `excluded_dids_count`, `exclusions_hash`, `excluded_shares_suppressed`)
 - **Dependencies:** ClickHouse, PyYAML. `similarity.py` and `dismantling.py` have no I/O or ClickHouse imports (pure functional core).
 
 ## Commands
@@ -56,4 +56,4 @@ Functional Core / Imperative Shell:
 - `cd url_cosharing && uv run ty check` — Type check
 - `uv run python -m url_cosharing.calibrate` — Dump density-surface grid for calibration (honors exclusions)
 - `uv run python -m url_cosharing.backfill START_DATE [END_DATE]` — Recompute historical run_dates (inclusive ISO dates, oldest→newest so evolution chains; overwrites existing rows per run_date; bounded by source-table retention; runs under the exclusions revision loaded at startup)
-- `docker compose up url-cosharing` — Start sidecar (compose mounts the exclusions file read-only)
+- `docker compose up url-cosharing` — Start the sidecar from a deployment repository that defines this service; configure an exclusions file mount if needed

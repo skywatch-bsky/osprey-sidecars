@@ -8,7 +8,7 @@ Detects automated posting patterns using bias-corrected entropy normalized for a
 2. Computes Shannon entropy over hourly posting distribution and inter-post timing intervals
 3. Applies Miller–Madow bias correction and normalizes by `log2(min(N, bins))` to a 0–1 scale
 4. Computes coefficient of variation of inter-post intervals as a regularity signal
-5. Flags accounts when hourly entropy is high AND (interval entropy is low OR regularity is extreme)
+5. Flags accounts when hourly entropy is high AND (interval entropy is low OR posting is extremely regular (CV ≤ threshold))
 6. Writes results to `account_entropy_results`
 
 ## Usage
@@ -25,7 +25,7 @@ uv run python -m account_entropy.main
 
 # Run via Docker
 docker build -t account-entropy .
-docker run --env-file .env account-entropy
+docker run account-entropy
 ```
 
 ## Configuration
@@ -47,7 +47,7 @@ docker run --env-file .env account-entropy
 | `ACCOUNT_ENTROPY_HOURLY_NORM_THRESHOLD` | `0.85` | Normalized hourly entropy threshold (0–1 scale); flags when ≥ threshold |
 | `ACCOUNT_ENTROPY_INTERVAL_NORM_THRESHOLD` | `0.53` | Normalized interval entropy threshold (0–1 scale); flags when ≤ threshold |
 | `ACCOUNT_ENTROPY_CV_THRESHOLD` | `0.5` | Coefficient-of-variation threshold; flags when ≤ threshold |
-| `ACCOUNT_ENTROPY_INTERVAL_SECONDS` | `3600` | Analysis window interval in seconds |
+| `ACCOUNT_ENTROPY_INTERVAL_SECONDS` | `3600` | Polling interval in seconds: delay between analysis cycles |
 | `ACCOUNT_ENTROPY_WINDOW_DAYS` | `7` | Lookback window in days |
 | `ACCOUNT_ENTROPY_MIN_POSTS` | `10` | Minimum posts to score an account |
 | `ACCOUNT_ENTROPY_INTERVAL_BIN_EDGES` | `60,300,900,3600,14400,86400` | Bin boundaries in seconds for inter-post interval histogram |

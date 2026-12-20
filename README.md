@@ -33,7 +33,7 @@ No sidecar imports from `osprey_worker` or from any other sidecar.
 
 ## Python runtime and free threading (PEP 703)
 
-All sidecars run the **standard CPython 3.14 build** in production. The sidecars are synchronous polling daemons, so free-threading would not benefit them; one uniform runtime is preferred. Free-threaded (3.14t) compatibility was **evaluated by execution** on 2026-11-28 with a GIL-guarded pytest plugin (`tools/ft_guard.py`), a GIL-stays-off import smoke, and a real enabled-OpenTelemetry path test per candidate sidecar. No sidecar is classified free-threading-VERIFIED: five candidates were blocked at runtime by a dependency extension and the two graph sidecars at dependency resolution. Observed results (machine-readable record in `tests/ft_results.json`):
+All sidecars run the **standard CPython 3.14 build** in production. The sidecars are synchronous polling daemons, so free-threading would not benefit them; one uniform runtime is preferred. Free-threaded (3.14t) compatibility was **evaluated by execution** on 2026-11-28, running each sidecar through the same sequential stages: sync dependencies on 3.14t, a GIL-stays-off import smoke, then the test suite under a GIL-guarded pytest plugin (`tools/ft_guard.py`) with a real enabled-OpenTelemetry path test per sidecar. Every sidecar stopped before the guarded suite — the five non-graph sidecars at the import smoke, the two graph sidecars at dependency resolution — so none is classified free-threading-VERIFIED. Observed results (machine-readable record in `tests/ft_results.json`):
 
 | Sidecars | Classification | Evidence |
 |---|---|---|
@@ -74,14 +74,15 @@ docker compose up <service-name>
 
 Each sidecar reads ClickHouse connection details from environment variables. Check each sidecar's `config.py` for the full set of environment variables.
 
-Common variables:
+Common ClickHouse connection variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `OSPREY_CLICKHOUSE_HOST` | `localhost` | ClickHouse server host |
 | `OSPREY_CLICKHOUSE_PORT` | `8123` | ClickHouse HTTP port |
 | `OSPREY_CLICKHOUSE_DB` | `default` | ClickHouse database name |
-| `POLL_INTERVAL_SECONDS` | varies | Seconds between analysis cycles |
+
+Polling-interval variables are sidecar-specific: most sidecars read `<PREFIX>_INTERVAL_SECONDS` (see the compose example below); `exact_dup_classifier` reads `POLL_INTERVAL_SECONDS`.
 
 Add the following to your Osprey docker-compose.yaml
 
@@ -151,8 +152,8 @@ Add the following to your Osprey docker-compose.yaml
       - ACCOUNT_ENTROPY_INTERVAL_SECONDS=3600
       - ACCOUNT_ENTROPY_WINDOW_DAYS=7
       - ACCOUNT_ENTROPY_MIN_POSTS=10
-      - ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9
-      - ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5
+      # Tuning thresholds (ACCOUNT_ENTROPY_*_NORM_THRESHOLD,
+      # ACCOUNT_ENTROPY_CV_THRESHOLD): see "account_entropy thresholds" below.
     restart: unless-stopped
 
   url-cosharing:
@@ -173,9 +174,7 @@ Add the following to your Osprey docker-compose.yaml
       - OSPREY_CLICKHOUSE_DB=default
       - URL_COSHARING_INTERVAL_SECONDS=3600
       - URL_COSHARING_RESOLUTION=0.05
-      - URL_COSHARING_MIN_EDGE_WEIGHT=2
       - URL_COSHARING_MIN_CLUSTER_SIZE=3
-      - URL_COSHARING_MIN_COSHARERS=3
       - URL_COSHARING_JACCARD_THRESHOLD=0.5
       - URL_COSHARING_EVOLUTION_WINDOW_DAYS=7
     restart: unless-stopped
@@ -224,11 +223,12 @@ Add the following to your Osprey docker-compose.yaml
       - QUOTE_COSHARING_RESOLUTION=0.05
       - QUOTE_COSHARING_MIN_EDGE_WEIGHT=2
       - QUOTE_COSHARING_MIN_CLUSTER_SIZE=3
-      - QUOTE_COSHARING_MIN_COSHARERS=3
       - QUOTE_COSHARING_JACCARD_THRESHOLD=0.5
       - QUOTE_COSHARING_EVOLUTION_WINDOW_DAYS=7
     restart: unless-stopped
 ```
+
+The compose example above covers the six sidecars shown. `exact_dup_classifier` is not included: it additionally requires `TYPESAFE_API_KEY` (needed even in dry-run, since TypeSafe classifies every episode) and the `OZONE_*` credentials for live writes. See [exact_dup_classifier/README.md](exact_dup_classifier/README.md) for its configuration and operational limits.
 
 ### account_entropy thresholds
 
@@ -242,4 +242,4 @@ Account entropy sidecar uses three normalized threshold environment variables:
 
 ### Statistical methodology
 
-See [docs/calibration.md](docs/calibration.md) for post-deploy validation queries, healthy metric ranges, and tuning guidance for all sidecars. Note that threshold variables with `*_P_THRESHOLD` or `*_NORM_THRESHOLD` suffixes are FDR (False Discovery Rate) targets used in the BH (Benjamini–Hochberg) multiple-comparison correction.
+See [docs/calibration.md](docs/calibration.md) for post-deploy validation queries, healthy metric ranges, and tuning guidance for all sidecars. In `signup_anomaly`, `url_overdispersion`, and `quote_overdispersion`, the `*_P_THRESHOLD` variables are FDR (False Discovery Rate) targets used in the Benjamini–Hochberg multiple-comparison correction. Thresholds elsewhere are plain fixed cutoffs, not FDR targets: `account_entropy`'s `*_NORM_THRESHOLD` and `ACCOUNT_ENTROPY_CV_THRESHOLD`, and `exact_dup_classifier`'s `P_TP_THRESHOLD` (documented as explicitly not an FDR target).

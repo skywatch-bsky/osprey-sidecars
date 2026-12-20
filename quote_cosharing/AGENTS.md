@@ -1,6 +1,6 @@
 # Quote Post Co-Sharing Graph Sidecar
 
-Last verified: 2026-11-29
+Last verified: 2026-12-20
 
 ## Purpose
 
@@ -35,15 +35,15 @@ Pairs in `quote_cosharing_pairs` carry two weights:
 
 ## Contract
 
-- **Input:** `quote_cosharing_pairs` (populated by ClickHouse scheduled materialized view from `osprey_execution_results`, includes `weight` and `newman_weight` columns)
+- **Input:** `quote_cosharing_pairs` (populated by a ClickHouse scheduled materialized view from `osprey_execution_results`, includes `weight` and `newman_weight` columns). The view refreshes daily and only produces pairs for quoted URIs with at least 3 distinct same-day quoters. Each cycle reads yesterday's pairs only; the pairs table's 7-day TTL is retention, not an analysis window.
 - **Output:** `quote_cosharing_clusters` (cluster results with metrics and evolution, `total_weight` is raw sum), `quote_cosharing_membership` (daily membership snapshots, TTL 7 days)
-- **Dependencies:** ClickHouse only. No imports from osprey_worker or other sidecars.
+- **Dependencies:** ClickHouse for data; igraph/leidenalg for graph clustering. No imports from osprey_worker or other sidecars.
 
 ## Commands
 
 - `cd quote_cosharing && uv run pytest` — Run tests
 - `cd quote_cosharing && uv run ty check` — Type check
-- `docker compose up quote-cosharing` — Start sidecar
+- `docker compose up quote-cosharing` — Run via compose from the `skywatch-osprey` deployment repo (its `docker-compose.yaml` defines this service, builds it from `sidecars/quote_cosharing`, and sets its environment inline)
 
 
 ## OpenTelemetry
@@ -51,5 +51,3 @@ Pairs in `quote_cosharing_pairs` carry two weights:
 `telemetry.py` is imperative shell. Functional core modules must not import OpenTelemetry; keep OTel setup and span/metric helpers in `telemetry.py` and orchestration calls in `main.py`.
 
 Allowed dimensions are fixed stage names, coarse counts, booleans, granularity where applicable, `window_days` where applicable, and `error.type`. Do not emit high-cardinality or sensitive values, including did, shared_uris, cluster_id, DIDs, URLs/domains, quoted URIs, PDS hosts, rkeys, sample arrays, table names, SQL/query text, credentials, or exception messages.
-
-Run tests with `cd quote_cosharing && uv run pytest`.

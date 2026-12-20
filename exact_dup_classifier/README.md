@@ -61,27 +61,32 @@ Classification uses text and account statistics only, with no media retrieval.
 At least two distinct single-line verbatim citations are required for a label.
 Multiline or missing excerpts fail closed rather than modifying quoted text.
 Comments distinguish rule-hit row count from distinct post count.
-The prompt includes the provided rule semantics, category definitions, generic
-spam criteria, and all three precedent gists. No full historical audit prompt
-was supplied; this is a faithful implementation of the supplied wording, not a
-claim of byte-for-byte reproduction or new precision validation.
+The prompt text is defined entirely in `classifier.py`:
+`CLASSIFICATION_INSTRUCTIONS` carries the rule semantics, generic spam
+criteria, and the three precedent gists, and `CRITERIA` defines the four
+options. The repository contains no historical audit prompt; this wording
+makes no claim of byte-for-byte reproduction of one, and no new precision
+validation has been performed.
 
 ## Persistence and operational limits
 
-`exact_dup_flood_jev_results` is created automatically. Decisions include model
-output, policy settings, evidence and episode state in `decision_json`.
-A DID plus SHA-256 of the **full** cleaned text is the deduplication key; the
-stored display sample is truncated but the hash and model input are not.
-Discovery counts rule-hit rows, not every post made before the rule fired.
-This follows the requested lifetime DID/text deduplication: a later episode
-with exactly the same DID and cleaned text is also suppressed.
+`exact_dup_flood_jev_results` is created automatically. Every valid judgment
+is persisted — below-threshold results, dry-run decisions, and write failures
+included — with model output, policy settings, evidence and episode state in
+`decision_json`. The stored display sample is truncated, but the hash and the
+model input are not. Dry-run decisions are stored under the same dedup key as
+live decisions, so they are **not** automatically replayed when live mode is
+enabled; review them separately before enabling live writes.
 
-The watermark is `max(first_seen)`, with a lookback overlap for retrying earlier
-unrecorded episodes. Discovery uses inclusive boundaries and oldest-first order.
+Deduplication and discovery share one key: a DID plus the SHA-256 of the
+**full** cleaned text. Discovery counts rule-hit rows, not every post made
+before the rule fired, and applies an uncorrelated DID/text-hash exclusion
+against the results table: a later episode with exactly the same DID and
+cleaned text is suppressed for the lifetime of that table. The watermark is
+`max(first_seen)`, with a lookback overlap for retrying earlier unrecorded
+episodes; discovery uses inclusive boundaries and oldest-first order.
 Failures before a valid judgment are logged and remain eligible within that
-window. All valid judgments, including below-threshold, dry-run and write failures,
-are persisted. Dry-run decisions therefore are **not** automatically replayed
-when live mode is enabled. Review them separately before enabling live writes.
+window.
 
 Ozone uses synchronous HTTPS with a 30-second timeout and no retries. The client
 caches its session and clears it on failure without retrying the write. Each
@@ -95,9 +100,10 @@ reconcile these errors in Ozone rather than assume no label was applied.
 Run **one instance only**: the MergeTree table has no unique constraint or
 atomic claim. An insert failure after a successful label, a crash in that gap,
 or multiple concurrent instances can produce duplicate moderation events.
-The source table must expose `ExactDuplicateFloodRule`, the requested account
-fields, `PostText`, `PostTextCleaned`, `AtUri`, and `__timestamp`. Discovery
-uses an uncorrelated DID/text-hash exclusion against the results table.
+
+The source table must expose `ExactDuplicateFloodRule`, `UserId`, `Handle`,
+`AccountCreatedAt`, `AccountAgeSeconds`, `PostsCount`, `FollowersCount`,
+`PostText`, `PostTextCleaned`, `AtUri`, and `__timestamp`.
 
 ## Tests
 
@@ -105,6 +111,7 @@ uses an uncorrelated DID/text-hash exclusion against the results table.
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
+uv run ty check
 ```
 
 Tests use fabricated data, fake clients and HTTP mock transports. They do not

@@ -4,7 +4,7 @@ Identifies clusters of accounts that quote-post the same target URIs within the 
 
 ## How it works
 
-1. Reads from `quote_cosharing_pairs` (populated by a ClickHouse materialized view from `osprey_execution_results`)
+1. Reads from `quote_cosharing_pairs`, populated by a daily-refreshing ClickHouse materialized view from `osprey_execution_results`. The view only forms pairs for quoted URIs with at least 3 distinct same-day quoters. Each cycle reads yesterday's pairs only; the pairs table's 7-day TTL is retention, not an analysis window.
 2. Builds a weighted co-sharing graph where:
    - **Raw weight** (co-quote count): Used for `min_edge_weight` filtering and investigations
    - **Newman weight** (Σ 1/(k_uri − 1)): Used by Leiden clustering to down-weight viral quoted URIs
@@ -26,20 +26,33 @@ uv run python -m quote_cosharing.main
 
 # Run via Docker
 docker build -t quote-cosharing .
-docker run --env-file .env quote-cosharing
+docker run quote-cosharing
 ```
 
 ## Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CLICKHOUSE_HOST` | `localhost` | ClickHouse server host |
-| `CLICKHOUSE_PORT` | `8123` | ClickHouse HTTP port |
-| `CLICKHOUSE_DATABASE` | `default` | Database name |
-| `POLL_INTERVAL_SECONDS` | `300` | Seconds between analysis cycles |
+| `OSPREY_CLICKHOUSE_HOST` | `localhost` | ClickHouse server host |
+| `OSPREY_CLICKHOUSE_PORT` | `8123` | ClickHouse HTTP port |
+| `OSPREY_CLICKHOUSE_USER` | `default` | ClickHouse username |
+| `OSPREY_CLICKHOUSE_PASSWORD` | `clickhouse` | ClickHouse password |
+| `OSPREY_CLICKHOUSE_DB` | `default` | Database name |
+| `QUOTE_COSHARING_INTERVAL_SECONDS` | `3600` | Seconds between analysis cycles |
+| `QUOTE_COSHARING_RESOLUTION` | `0.05` | Leiden CPM resolution parameter |
+| `QUOTE_COSHARING_MIN_EDGE_WEIGHT` | `2` | Minimum raw co-quote weight for a pair to enter the graph |
+| `QUOTE_COSHARING_MIN_CLUSTER_SIZE` | `3` | Minimum members required to keep a cluster |
+| `QUOTE_COSHARING_MIN_COSHARERS` | `3` | Parsed but not applied by the current pipeline; the pairs materialized view already requires at least 3 distinct quoters per URI |
+| `QUOTE_COSHARING_JACCARD_THRESHOLD` | `0.5` | Minimum Jaccard similarity to match a previous-day cluster during evolution tracking |
+| `QUOTE_COSHARING_EVOLUTION_WINDOW_DAYS` | `7` | Days of prior membership snapshots considered for evolution matching |
+| `QUOTE_COSHARING_SOURCE_TABLE` | `osprey_execution_results` | Source table name |
+| `QUOTE_COSHARING_PAIRS_TABLE` | `quote_cosharing_pairs` | Pairs table name override |
+| `QUOTE_COSHARING_CLUSTERS_TABLE` | `quote_cosharing_clusters` | Clusters table name override |
+| `QUOTE_COSHARING_MEMBERSHIP_TABLE` | `quote_cosharing_membership` | Membership table name override |
 
 ## Output schema
 
+- `quote_cosharing_pairs` — account co-quote pairs generated daily by the materialized view (TTL 7 days)
 - `quote_cosharing_clusters` — cluster results with member count, metrics, and evolution tracking
 - `quote_cosharing_membership` — daily membership snapshots per cluster (TTL 7 days)
 

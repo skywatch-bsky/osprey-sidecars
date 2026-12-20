@@ -11,6 +11,7 @@ harness, never asserted here).
 """
 
 import ast
+import datetime
 import json
 import pathlib
 import subprocess
@@ -168,10 +169,13 @@ def test_docs_document_runtime_and_tooling() -> None:
 
     existing = [s for s in SIDECARS if s != 'exact_dup_classifier']
     for sidecar in existing:
-        claude_md = (REPO_ROOT / sidecar / 'CLAUDE.md').read_text(encoding='utf-8')
-        assert 'Last verified: 2026-11-28' in claude_md, sidecar
-        assert 'ty check' in claude_md, sidecar
-    assert (REPO_ROOT / 'exact_dup_classifier' / 'CLAUDE.md').is_file()
+        agents_md = (REPO_ROOT / sidecar / 'AGENTS.md').read_text(encoding='utf-8')
+        verification_date = agents_md.split('Last verified: ', maxsplit=1)[1].splitlines()[0]
+        parsed_date = datetime.date.fromisoformat(verification_date)
+        assert parsed_date.isoformat() == verification_date, sidecar
+        assert parsed_date >= datetime.date(2026, 11, 28), sidecar
+        assert 'ty check' in agents_md, sidecar
+    assert (REPO_ROOT / 'exact_dup_classifier' / 'AGENTS.md').is_file()
 
 
 def test_dockerfile_contract() -> None:
