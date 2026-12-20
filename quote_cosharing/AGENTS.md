@@ -35,7 +35,7 @@ Pairs in `quote_cosharing_pairs` carry two weights:
 
 ## Contract
 
-- **Input:** `quote_cosharing_pairs` (populated by a ClickHouse scheduled materialized view from `osprey_execution_results`, includes `weight` and `newman_weight` columns). The view refreshes daily and only produces pairs for quoted URIs with at least 3 distinct same-day quoters. Each cycle reads yesterday's pairs only; the pairs table's 7-day TTL is retention, not an analysis window.
+- **Input:** `quote_cosharing_pairs` (populated by a ClickHouse refreshable materialized view from `osprey_execution_results`, includes `weight` and `newman_weight` columns). The view refreshes daily with `APPEND` and a per-date guard, keeping a 7-day rolling pair history, and only produces pairs for quoted URIs with at least 3 distinct same-day quoters. Each cycle reads yesterday's pairs only; the pairs table's 7-day TTL is retention, not an analysis window.
 - **Output:** `quote_cosharing_clusters` (cluster results with metrics and evolution, `total_weight` is raw sum), `quote_cosharing_membership` (daily membership snapshots, TTL 7 days)
 - **Dependencies:** ClickHouse for data; igraph/leidenalg for graph clustering. No imports from osprey_worker or other sidecars.
 

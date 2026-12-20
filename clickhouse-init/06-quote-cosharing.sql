@@ -2,8 +2,26 @@
 
 SET allow_experimental_refreshable_materialized_view = 1;
 
+-- The materialized view below reads rule columns of osprey_execution_results
+-- that the engine's clickhouse-init/01-init.sql does not create: rule columns
+-- appear only after the worker's ClickhouseExecutionResultsSink extends the
+-- schema post-boot (types follow its inference: strings -> Nullable(String),
+-- lists -> Array(String)). Pre-creating them here lets the view apply on a
+-- fresh volume; the sink DESCRIBEs the table and treats these columns as
+-- known, so inserts fill them exactly as if the sink had added them. These
+-- ALTERs require osprey_execution_results to exist (the engine's
+-- clickhouse-init/01-init.sql runs first) and are no-ops on existing
+-- deployments.
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `PostEmbedRecordUri` Nullable(String);
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `PostEmbedRecordWithMediaUri` Nullable(String);
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `Collection` Nullable(String);
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `OperationKind` Nullable(String);
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `UserId` Nullable(String);
+
 -- Table 1: quote_cosharing_pairs
--- Populated by scheduled materialized view, TTL 7 days
+-- Populated by the materialized view below: each daily refresh appends
+-- yesterday's pairs, so the 7-day TTL keeps a rolling 7-day history, and the
+-- view's per-date guard makes a same-day re-refresh a no-op.
 CREATE TABLE IF NOT EXISTS default.quote_cosharing_pairs (
     date Date,
     account_a String,
@@ -52,8 +70,14 @@ TTL run_date + INTERVAL 7 DAY DELETE;
 -- clusters and membership tables are not touched by this migration.
 
 -- Materialized view for daily pair generation
--- Uses REFRESH EVERY 1 DAY with APPEND to run the full SELECT once daily and append results
--- This is experimental in ClickHouse 24.1 but production-ready in 24.10+
+-- REFRESH EVERY 1 DAY APPEND runs the full SELECT once daily and appends the
+-- computed pairs to quote_cosharing_pairs, preserving previously written days
+-- (without APPEND each refresh would replace the table's contents,
+-- collapsing the intended 7-day rolling history to a single day). The WHERE
+-- guard yesterday() NOT IN (SELECT ... date ...) makes a same-day re-refresh
+-- a no-op instead of doubling the day's rows. Verified on ClickHouse 24.1.8
+-- and 26.8.71; refreshable materialized views remain experimental behind the
+-- SET above.
 -- The view populates quote_cosharing_pairs with daily pair data
 -- Pair generation logic:
 --   1. For each quoted URI on yesterday, collect distinct accounts that quoted it
@@ -64,7 +88,7 @@ TTL run_date + INTERVAL 7 DAY DELETE;
 --      collaboration weighting), where k_uri is the number of accounts quoting
 --      that URI that day; k_uri >= 3 is guaranteed by the HAVING clause
 CREATE MATERIALIZED VIEW IF NOT EXISTS default.quote_cosharing_pairs_mv
-REFRESH EVERY 1 DAY
+REFRESH EVERY 1 DAY APPEND
 TO default.quote_cosharing_pairs
 AS
 WITH uri_quoters AS (
@@ -108,4 +132,8 @@ INNER JOIN quoters_expanded s2
   ON s1.date = s2.date
   AND s1.quoted_uri = s2.quoted_uri
 WHERE s1.did < s2.did
+  -- Per-date guard: skip days already present in the pairs table so a
+  -- same-day re-refresh appends nothing (a refreshable view's SELECT reads
+  -- the target table's pre-refresh state).
+  AND yesterday() NOT IN (SELECT DISTINCT date FROM default.quote_cosharing_pairs)
 GROUP BY s1.date, account_a, account_b;

@@ -2,8 +2,25 @@
 
 SET allow_experimental_refreshable_materialized_view = 1;
 
+-- The materialized view below reads rule columns of osprey_execution_results
+-- that the engine's clickhouse-init/01-init.sql does not create: rule columns
+-- appear only after the worker's ClickhouseExecutionResultsSink extends the
+-- schema post-boot (types follow its inference: strings -> Nullable(String),
+-- lists -> Array(String)). Pre-creating them here lets the view apply on a
+-- fresh volume; the sink DESCRIBEs the table and treats these columns as
+-- known, so inserts fill them exactly as if the sink had added them. These
+-- ALTERs require osprey_execution_results to exist (the engine's
+-- clickhouse-init/01-init.sql runs first) and are no-ops on existing
+-- deployments.
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `FacetLinkList` Array(String);
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `Collection` Nullable(String);
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `OperationKind` Nullable(String);
+ALTER TABLE default.osprey_execution_results ADD COLUMN IF NOT EXISTS `UserId` Nullable(String);
+
 -- Table 1: url_cosharing_pairs
--- Populated by scheduled materialized view, TTL 7 days
+-- Populated by the materialized view below: each daily refresh appends
+-- yesterday's pairs, so the 7-day TTL keeps a rolling 7-day history, and the
+-- view's per-date guard makes a same-day re-refresh a no-op.
 CREATE TABLE IF NOT EXISTS default.url_cosharing_pairs (
     date Date,
     account_a String,
@@ -45,14 +62,15 @@ ALTER TABLE default.url_cosharing_clusters ADD COLUMN IF NOT EXISTS mean_edge_si
 ALTER TABLE default.url_cosharing_clusters ADD COLUMN IF NOT EXISTS subgraph_density Float64 AFTER mean_edge_similarity;
 
 -- Table 3: url_cosharing_membership
--- Populated by Python sidecar, TTL 7 days
+-- Populated by Python sidecar, no TTL (aligned with the live deployment,
+-- which removed its 7-day TTL on 2026-07-07 to keep membership snapshots
+-- for post-hoc analysis)
 CREATE TABLE IF NOT EXISTS default.url_cosharing_membership (
     run_date Date,
     cluster_id String,
     did String
 ) ENGINE = MergeTree()
-ORDER BY (run_date, cluster_id, did)
-TTL run_date + INTERVAL 7 DAY DELETE;
+ORDER BY (run_date, cluster_id, did);
 
 -- Table 4: url_cosharing_runs
 -- One row per sidecar run: observability metadata for the density-dismantling
@@ -95,10 +113,20 @@ ALTER TABLE default.url_cosharing_runs ADD COLUMN IF NOT EXISTS excluded_shares_
 --   DROP TABLE IF EXISTS default.url_cosharing_pairs;
 -- The pairs table has a 7-day TTL, so at most 7 days of pair history is lost;
 -- clusters and membership tables are not touched by this migration.
+-- Separately, deployments that applied an older revision of this file carry a
+-- 7-day TTL on url_cosharing_membership that fresh installs no longer create.
+-- To align with the live deployment's 2026-07-07 removal, run once:
+--   ALTER TABLE default.url_cosharing_membership REMOVE TTL;
 
 -- Materialized view for daily pair generation
--- Uses REFRESH EVERY 1 DAY with APPEND to run the full SELECT once daily and append results
--- This is experimental in ClickHouse 24.1 but production-ready in 24.10+
+-- REFRESH EVERY 1 DAY APPEND runs the full SELECT once daily and appends the
+-- computed pairs to url_cosharing_pairs, preserving previously written days
+-- (without APPEND each refresh would replace the table's contents,
+-- collapsing the intended 7-day rolling history to a single day). The WHERE
+-- guard yesterday() NOT IN (SELECT ... date ...) makes a same-day re-refresh
+-- a no-op instead of doubling the day's rows. Verified on ClickHouse 24.1.8
+-- and 26.8.71; refreshable materialized views remain experimental behind the
+-- SET above.
 -- The view populates url_cosharing_pairs with daily pair data
 -- Pair generation logic:
 --   1. For each URL on yesterday, collect distinct accounts that shared it
@@ -109,7 +137,7 @@ ALTER TABLE default.url_cosharing_runs ADD COLUMN IF NOT EXISTS excluded_shares_
 --      collaboration weighting), where k_url is the number of accounts sharing
 --      that URL that day; k_url >= 3 is guaranteed by the HAVING clause
 CREATE MATERIALIZED VIEW IF NOT EXISTS default.url_cosharing_pairs_mv
-REFRESH EVERY 1 DAY
+REFRESH EVERY 1 DAY APPEND
 TO default.url_cosharing_pairs
 AS
 WITH url_sharers AS (
@@ -153,4 +181,8 @@ INNER JOIN sharers_expanded s2
   ON s1.date = s2.date
   AND s1.url = s2.url
 WHERE s1.did < s2.did
+  -- Per-date guard: skip days already present in the pairs table so a
+  -- same-day re-refresh appends nothing (a refreshable view's SELECT reads
+  -- the target table's pre-refresh state).
+  AND yesterday() NOT IN (SELECT DISTINCT date FROM default.url_cosharing_pairs)
 GROUP BY s1.date, account_a, account_b;

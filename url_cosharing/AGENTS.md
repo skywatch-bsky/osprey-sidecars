@@ -6,7 +6,7 @@ Last verified: 2026-12-20
 
 Detects coordinated inauthentic behaviour by identifying clusters of accounts that repeatedly share the same URLs. Uses TF-IDF cosine-similarity network over per-account URL-sharing vectors (7-day rolling window) combined with density-based dismantling to isolate a high-precision coordinated core (Cinus, Minici, Luceri & Ferrara, WWW '25), then applies Leiden CPM decomposition to the core. Tracks cluster evolution across days via Jaccard similarity. 
 
-Reads from `osprey_execution_results` (URL share records); `url_cosharing_pairs` is no longer consumed by the sidecar (the materialized view remains for investigation tooling). Writes cluster results to `url_cosharing_clusters`, membership snapshots to `url_cosharing_membership`, and run metadata to `url_cosharing_runs`.
+Reads from `osprey_execution_results` (URL share records); `url_cosharing_pairs` is no longer consumed by the sidecar — its materialized view refreshes daily with `APPEND` plus a per-date guard, keeping a 7-day rolling pair history for investigation tooling. Writes cluster results to `url_cosharing_clusters`, membership snapshots to `url_cosharing_membership`, and run metadata to `url_cosharing_runs`.
 
 ## Architecture
 
@@ -47,7 +47,7 @@ Functional Core / Imperative Shell:
 ## Contract
 
 - **Input:** `osprey_execution_results` (account DIDs, URL shares, dates); optional `exclusions.yaml` via `URL_COSHARING_EXCLUSIONS_FILE`
-- **Output:** `url_cosharing_clusters` (cluster results, metrics + `mean_edge_similarity`, `subgraph_density`, evolution), `url_cosharing_membership` (daily snapshots; the 2026-07-07 removal of the deployment's 7-day TTL keeps them for post-hoc analysis, but `clickhouse-init/05-url-cosharing.sql` still declares `TTL run_date + INTERVAL 7 DAY DELETE`, so fresh installs retain only 7 days unless the TTL is removed), `url_cosharing_runs` (run metadata incl. `excluded_domains_count`, `excluded_dids_count`, `exclusions_hash`, `excluded_shares_suppressed`)
+- **Output:** `url_cosharing_clusters` (cluster results, metrics + `mean_edge_similarity`, `subgraph_density`, evolution), `url_cosharing_membership` (daily snapshots, no TTL — `clickhouse-init/05-url-cosharing.sql` now matches the deployment's 2026-07-07 TTL removal; older deployments migrate via the `REMOVE TTL` note in that file), `url_cosharing_runs` (run metadata incl. `excluded_domains_count`, `excluded_dids_count`, `exclusions_hash`, `excluded_shares_suppressed`)
 - **Dependencies:** ClickHouse, PyYAML. `similarity.py` and `dismantling.py` have no I/O or ClickHouse imports (pure functional core).
 
 ## Commands
