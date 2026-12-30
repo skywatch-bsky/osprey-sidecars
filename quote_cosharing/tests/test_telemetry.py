@@ -89,3 +89,63 @@ def test_shutdown_runs_remaining_callbacks_when_one_fails() -> None:
     object.__setattr__(handles, 'shutdown_callbacks', (fail_callback, success_callback))
     handles.shutdown()
     assert calls == ['fail', 'success']
+
+
+def test_shutdown_does_not_double_invoke_callback_raising_type_error_in_body(caplog) -> None:
+    import logging
+
+    handles = setup_telemetry(TelemetryConfig.disabled())
+    calls: list[int] = []
+
+    def body_type_error(timeout_millis: int = 0) -> None:
+        calls.append(timeout_millis)
+        raise TypeError('internal type error')
+
+    def zero_arg_callback() -> None:
+        calls.append(-1)
+
+    object.__setattr__(handles, 'shutdown_callbacks', (body_type_error, zero_arg_callback))
+    with caplog.at_level(logging.WARNING):
+        handles.shutdown()
+
+    assert calls == [5_000, -1]
+    failures = [r for r in caplog.records if r.getMessage() == 'telemetry shutdown callback failed']
+    assert len(failures) == 1
+    assert getattr(failures[0], 'error_type', None) == 'TypeError'
+
+
+def test_shutdown_join_grace_avoids_spurious_timeout_and_bounds_hanging_callback(monkeypatch, caplog) -> None:
+    import logging
+    import threading
+    import time
+
+    import quote_cosharing.telemetry as telemetry_module
+
+    monkeypatch.setattr(telemetry_module, 'SHUTDOWN_TIMEOUT_MILLIS', 50)
+    monkeypatch.setattr(telemetry_module, 'SHUTDOWN_JOIN_GRACE_SECONDS', 0.2)
+    handles = setup_telemetry(TelemetryConfig.disabled())
+
+    def full_budget_callback(timeout_millis: int = 0) -> None:
+        time.sleep(timeout_millis / 1_000)
+
+    object.__setattr__(handles, 'shutdown_callbacks', (full_budget_callback,))
+    with caplog.at_level(logging.WARNING):
+        handles.shutdown()
+    assert not [r for r in caplog.records if 'timed out' in r.getMessage()]
+
+    release = threading.Event()
+
+    def hanging_callback(timeout_millis: int = 0) -> None:
+        release.wait(timeout=5.0)
+
+    caplog.clear()
+    object.__setattr__(handles, 'shutdown_callbacks', (hanging_callback,))
+    start = time.monotonic()
+    try:
+        with caplog.at_level(logging.WARNING):
+            handles.shutdown()
+        elapsed = time.monotonic() - start
+        assert elapsed < 1.5
+        assert [r for r in caplog.records if r.getMessage() == 'telemetry shutdown callback timed out']
+    finally:
+        release.set()

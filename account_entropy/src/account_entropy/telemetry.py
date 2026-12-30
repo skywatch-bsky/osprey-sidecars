@@ -1,6 +1,7 @@
 # pattern: Imperative Shell
 """OpenTelemetry setup and low-cardinality helpers for account-entropy."""
 
+import inspect
 import logging
 import threading
 import time
@@ -44,6 +45,7 @@ ALLOWED_STRING_ATTRIBUTE_VALUES = {
     },
 }
 SHUTDOWN_TIMEOUT_MILLIS = 5_000
+SHUTDOWN_JOIN_GRACE_SECONDS = 0.5
 logger = logging.getLogger(__name__)
 FORBIDDEN_ATTRIBUTE_KEYS = {
     'did',
@@ -85,21 +87,36 @@ class TelemetryHandles:
             _run_shutdown_callback(callback)
 
 
+def _accepts_timeout_millis(callback: Any) -> bool:
+    try:
+        parameters = inspect.signature(callback).parameters
+    except TypeError, ValueError:
+        return False
+    param = parameters.get('timeout_millis')
+    if param is not None and param.kind in (
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.KEYWORD_ONLY,
+    ):
+        return True
+    return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values())
+
+
 def _run_shutdown_callback(callback: Any) -> None:
     errors: list[BaseException] = []
+    pass_timeout = _accepts_timeout_millis(callback)
 
     def target() -> None:
         try:
-            try:
+            if pass_timeout:
                 callback(timeout_millis=SHUTDOWN_TIMEOUT_MILLIS)
-            except TypeError:
+            else:
                 callback()
         except Exception as exc:  # pragma: no cover - defensive shutdown guard
             errors.append(exc)
 
     thread = threading.Thread(target=target, daemon=True)
     thread.start()
-    thread.join(SHUTDOWN_TIMEOUT_MILLIS / 1_000)
+    thread.join(SHUTDOWN_TIMEOUT_MILLIS / 1_000 + SHUTDOWN_JOIN_GRACE_SECONDS)
     if thread.is_alive():
         logger.warning('telemetry shutdown callback timed out')
     for exc in errors:
